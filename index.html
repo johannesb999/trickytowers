@@ -1,89 +1,115 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="de">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script src="https://cdn.jsdelivr.net/npm/matter-js@0.14.2/build/matter.min.js"></script>
-    <link rel="icon" type="image/png" href="Frosch.png" sizes="255x198" />
-    <link rel="stylesheet" href="style.css" />
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      name="description"
+      content="Tricky Towers: Stapel Blöcke mit Handgesten vor der Webcam zum höchsten Turm."
+    />
+    <meta name="theme-color" content="#343434" />
+    <title>Tricky Towers</title>
 
-    <!-- Font -->
+    <link rel="icon" type="image/png" href="assets/Frosch.png" />
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Titillium+Web:ital,wght@0,200;0,300;0,400;0,600;0,700;0,900;1,200;1,300;1,400;1,600;1,700&display=swap"
       rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap"
     />
-    <!-- Font end-->
-    <title>TrickyTowers</title>
-  </head>
-  <body>
-    <div id="titel">
-      <h1 id="anweisung">Baue den</h1>
-      <h1 id="anweisung2">höchsten Turm</h1>
-    </div>
-    <img id="DasHierIstImmerNochWerbung" src="HfG-Logo.svg" />
-    <div id="studiengang"></div>
-    <div id="middleFingerMessage" style="display: none">
-      <!-- Johannes ist extrem dumm! -->
-    </div>
-    <img src="Nils.JPG" id="Nils" />
-    <div id="gifBox">
-      <img src="Hand-Slider.gif" width="200" height="auto" />
-    </div>
-    <div id="gifBox2">
-      <img src="Hand-Faust.gif" width="200" height="auto" />
-    </div>
-    <link
-      href="https://unpkg.com/material-components-web@latest/dist/material-components-web.min.css"
-      rel="stylesheet"
-    />
-    <script src="https://unpkg.com/material-components-web@latest/dist/material-components-web.min.js"></script>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="stylesheet" href="styles/main.css" />
 
-    <section id="demos" class="invisible">
-      <div class="detectOnClick">
-        <p class="classification removed"></p>
-      </div>
-
-      <div class="detectOnClick">
-        <p class="classification removed"></p>
-      </div>
-
-      <div id="liveView" class="videoView">
-        <!-- <button id="webcamButton" class="mdc-button mdc-button--raised">
-          <span class="mdc-button__ripple"></span>
-          <span class="mdc-button__label">ENABLE WEBCAM</span>
-        </button> -->
-        <div style="position: relative">
-          <video style="display: none" id="webcam" autoplay playsinline></video>
-          <canvas
-            class="output_canvas"
-            id="output_canvas"
-            width="392"
-            height="358"
-            style="position: absolute; left: 0px; top: 0px"
-            style="bottom: -651px"
-            ;
-            style="background: 0% 0% / contain black"
-          ></canvas>
-          <p id="gesture_output" class="output"></p>
-        </div>
-      </div>
-    </section>
-
-    <script>
-      let äuft = false;
-      const canvasWidth = 392;
-      const canvasHeight = 672;
-      let palmBaseCenterX = 400;
-      let actualise = false;
-      let fist = false;
-      let victory = false;
-      let thumbUp = false;
-      let thumbDown = false;
-      let isLoopRunning = false;
+    <!-- Library versions live here and match package.json. -->
+    <script type="importmap">
+      {
+        "imports": {
+          "matter-js": "https://cdn.jsdelivr.net/npm/matter-js@0.20.0/+esm",
+          "@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17/vision_bundle.mjs"
+        }
+      }
     </script>
-    <script type="module" src="hand.js"></script>
-    <script src="pong.js"></script>
+    <script type="module" src="src/main.js"></script>
+  </head>
+
+  <body>
+    <div class="app" data-app data-state="attract" data-hints="visible">
+      <header class="brand">
+        <img
+          class="brand__logo"
+          src="assets/HfG-Logo.svg"
+          alt="Hochschule für Gestaltung Schwäbisch Gmünd"
+          width="271"
+          height="89"
+        />
+      </header>
+
+      <main class="stage" data-stage>
+        <div class="stage__frame" data-stage-frame>
+          <!-- The Matter.js canvas is inserted here by src/game/stage.js. -->
+          <canvas class="stage__tracker" data-tracker aria-hidden="true"></canvas>
+
+          <div class="score" aria-live="polite">
+            <span class="score__value" data-hud="score">0</span>
+            <span class="score__label">Gestapelte Blöcke</span>
+            <span class="score__best" data-hud="best" hidden>
+              Bester Turm: <span data-hud="best-value">0</span>
+            </span>
+          </div>
+
+          <p class="stage__status" data-hud="status" role="status" hidden></p>
+
+          <img
+            class="easter-egg"
+            data-hud="easter-egg"
+            data-src="assets/Nils.JPG"
+            alt=""
+            hidden
+          />
+        </div>
+      </main>
+
+      <aside class="hints" aria-label="Steuerung">
+        <h1 class="hints__title">
+          Baue den <span>höchsten Turm</span>
+        </h1>
+        <ul class="hints__list">
+          <li class="hint">
+            <img
+              class="hint__image"
+              src="assets/Hand-Slider.gif"
+              alt=""
+              width="960"
+              height="540"
+            />
+            <span class="hint__label">Hand bewegen: Block verschieben</span>
+          </li>
+          <li class="hint">
+            <img
+              class="hint__image"
+              src="assets/Hand-Faust.gif"
+              alt=""
+              width="960"
+              height="540"
+            />
+            <span class="hint__label">Faust ballen: Block drehen</span>
+          </li>
+        </ul>
+        <p class="hints__keyboard">
+          Ohne Kamera: <kbd>←</kbd> <kbd>→</kbd> bewegen, <kbd>↑</kbd> drehen,
+          <kbd>↓</kbd> fallen lassen
+        </p>
+      </aside>
+
+      <video class="camera" data-camera muted playsinline></video>
+    </div>
+
+    <noscript>
+      <p class="noscript">Tricky Towers braucht JavaScript.</p>
+    </noscript>
   </body>
 </html>

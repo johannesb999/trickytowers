@@ -1,15 +1,16 @@
 {
-  "name": "trickytower",
+  "name": "trickytowers",
   "version": "1.0.0",
-  "description": "pong game",
-  "main": "index.html",
+  "private": true,
+  "type": "module",
+  "description": "Stapelspiel im Browser, gesteuert mit Handgesten über die Webcam.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "npx --yes serve@14 --listen 5501 ."
   },
-  "author": "",
+  "author": "Johannes Biess",
   "license": "ISC",
   "dependencies": {
-    "@mediapipe/tasks-vision": "^0.10.17",
-    "matter-js": "^0.20.0"
+    "@mediapipe/tasks-vision": "0.10.17",
+    "matter-js": "0.20.0"
   }
 }

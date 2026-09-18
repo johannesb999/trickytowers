@@ -1,11 +1,10 @@
-# Basis-Image für den Nginx Webserver verwenden
 FROM nginx:alpine
 
-# Kopiere alle Dateien des aktuellen Verzeichnisses in das Standardverzeichnis von Nginx
-COPY . /usr/share/nginx/html
+# Only the files the browser needs, so nothing else from the repository
+# (Dockerfile, package.json, .github, ...) ends up publicly served.
+COPY index.html /usr/share/nginx/html/
+COPY assets /usr/share/nginx/html/assets
+COPY src /usr/share/nginx/html/src
+COPY styles /usr/share/nginx/html/styles
 
-# Standardmäßig nutzt Nginx Port 80
 EXPOSE 80
-
-# Starte den Nginx-Server
-CMD ["nginx", "-g", "daemon off;"]

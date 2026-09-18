@@ -1,0 +1,320 @@
+:root {
+  --color-page: #343434;
+  --color-field: #000;
+  --color-text: #fff;
+  --color-text-muted: rgb(255 255 255 / 0.65);
+  --color-overlay: rgb(0 0 0 / 0.72);
+
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --gutter: clamp(0.75rem, 2.5vmin, 2rem);
+  --fade: 400ms ease;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font);
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------------------------------------------------------------- layout -- */
+
+/*
+ * Phones and portrait screens: logo, playfield, hints stacked.
+ * The app is exactly one viewport tall so the playfield row has a definite
+ * height to scale into.
+ */
+.app {
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "brand"
+    "stage"
+    "hints";
+  gap: calc(var(--gutter) * 0.75);
+  padding: var(--gutter);
+  padding-top: max(var(--gutter), env(safe-area-inset-top));
+  padding-bottom: max(var(--gutter), env(safe-area-inset-bottom));
+}
+
+/*
+ * Wide screens: the playfield sits centred with the hints in the left column,
+ * the empty right column keeps it centred.
+ */
+@media (min-width: 48rem) and (min-aspect-ratio: 4 / 5) {
+  .app {
+    grid-template-columns: minmax(11rem, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "brand stage ."
+      "hints stage .";
+  }
+}
+
+/* ------------------------------------------------------------------ brand -- */
+
+.brand {
+  grid-area: brand;
+}
+
+.brand__logo {
+  width: clamp(5.5rem, 12vw, 9.5rem);
+  height: auto;
+}
+
+/* ------------------------------------------------------------------ stage -- */
+
+.stage {
+  grid-area: stage;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Sized in px by src/game/stage.js to the largest box with the world's aspect ratio. */
+.stage__frame {
+  position: relative;
+  container-type: size;
+  background: var(--color-field);
+  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.35);
+}
+
+.stage__canvas,
+.stage__tracker {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.stage__tracker {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.8;
+}
+
+.stage__status {
+  position: absolute;
+  inset: auto 6% 42% 6%;
+  margin: 0;
+  padding: 0.75em 1em;
+  border-radius: 0.5em;
+  background: var(--color-overlay);
+  font-size: 0.875rem;
+  font-size: max(0.75rem, 3.6cqw);
+  line-height: 1.4;
+  text-align: center;
+  transition:
+    opacity var(--fade),
+    visibility var(--fade);
+}
+
+/* Only relevant before a round; during play it would cover the tower. */
+[data-state="playing"] .stage__status,
+[data-state="collapsing"] .stage__status {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Font sizes scale with the playfield (cqw = 1% of its width). */
+.score {
+  position: absolute;
+  top: 3%;
+  right: 3%;
+  display: grid;
+  justify-items: end;
+  gap: 0.2em;
+  font-size: 1rem;
+  font-size: max(0.625rem, 3.6cqw);
+  line-height: 1.1;
+  pointer-events: none;
+}
+
+.score__value {
+  font-size: 1.45em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.score__best {
+  color: var(--color-text-muted);
+  font-size: 0.85em;
+}
+
+.easter-egg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* ------------------------------------------------------------------ hints -- */
+
+.hints {
+  grid-area: hints;
+  display: grid;
+  gap: calc(var(--gutter) * 0.75);
+  align-content: start;
+  transition:
+    opacity var(--fade),
+    visibility var(--fade);
+}
+
+[data-hints="hidden"] .hints {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.hints__title {
+  margin: 0;
+  font-size: clamp(1.125rem, 4.5vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.hints__title span {
+  display: block;
+}
+
+.hints__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--gutter) * 0.75);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hint {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.hint__image {
+  width: 100%;
+  max-width: 12.5rem;
+  height: auto;
+  /* The recordings show a right hand; mirrored they match the mirrored camera. */
+  transform: scaleX(-1);
+}
+
+.hint__label,
+.hints__keyboard {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.hints__keyboard {
+  display: none;
+  margin: 0;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0.05em 0.35em;
+  border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: 0.3em;
+  font-family: inherit;
+  font-size: 0.9em;
+  text-align: center;
+}
+
+/* Keep the stacked layout compact on small phones. */
+@media (max-width: 47.99rem) and (max-height: 44rem) {
+  .hint__label {
+    display: none;
+  }
+}
+
+@media (min-width: 48rem) and (min-aspect-ratio: 4 / 5) {
+  /* Same composition as the original poster: gestures above, title at the bottom. */
+  .hints {
+    align-content: end;
+    padding-bottom: 4vh;
+  }
+
+  .hints__title {
+    order: 1;
+    font-size: clamp(1.25rem, 2vw, 1.75rem);
+  }
+
+  .hints__list {
+    grid-template-columns: minmax(0, 12.5rem);
+  }
+}
+
+/* The keyboard fallback only makes sense where there probably is a keyboard. */
+@media (min-width: 48rem) and (min-aspect-ratio: 4 / 5) and (hover: hover) and (pointer: fine) {
+  .hints__keyboard {
+    display: block;
+  }
+}
+
+/* Landscape phones: very little height, so drop the extras. */
+@media (min-width: 48rem) and (max-height: 30rem) {
+  .hint__label,
+  .hints__keyboard {
+    display: none;
+  }
+
+  .hints__list {
+    grid-template-columns: repeat(2, minmax(0, 7rem));
+  }
+
+  .hints {
+    padding-bottom: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ misc -- */
+
+/* Visually hidden, but kept rendered: a display:none video may stop decoding. */
+.camera {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.noscript {
+  position: fixed;
+  inset: auto 0 0 0;
+  margin: 0;
+  padding: 1rem;
+  background: var(--color-overlay);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hints,
+  .stage__status {
+    transition: none;
+  }
+}

@@ -64,6 +64,7 @@ export class Game {
   #rotateWasDown = false;
   /** Where the player wants the piece, applied step by step in the physics. */
   #targetX = WORLD.width / 2;
+  #easing = RULES.steerEasing.manual;
   #dropping = false;
   /** False until "drop" was let go once since the current piece appeared. */
   #dropArmed = false;
@@ -114,6 +115,15 @@ export class Game {
   /** @returns {{ score: number, isRecord: boolean } | null} */
   get lastResult() {
     return this.#lastResult;
+  }
+
+  /**
+   * How far the current frame is between the last two physics steps, 0 to 1.
+   * Screens rarely run at exactly the pace of the physics; drawing in between
+   * the steps keeps the movement even on all of them.
+   */
+  get stepProgress() {
+    return this.#accumulatorMs / PHYSICS.stepMs;
   }
 
   /** Everything there is to draw. */
@@ -177,9 +187,17 @@ export class Game {
     );
 
     while (this.#accumulatorMs >= PHYSICS.stepMs) {
+      this.#rememberPoses();
       this.#moveFallingPiece();
       Engine.update(this.#engine, PHYSICS.stepMs);
       this.#accumulatorMs -= PHYSICS.stepMs;
+    }
+  }
+
+  #rememberPoses() {
+    for (const body of this.bodies) {
+      body.lastPose = { ...body.position, angle: body.angle + (body.turn ?? 0) };
+      if (body.turn) body.turn *= RULES.turnDecay;
     }
   }
 
@@ -280,12 +298,15 @@ export class Game {
     // Holding "drop" must not send the next piece down as well.
     if (!controls.drop) this.#dropArmed = true;
     this.#dropping = controls.drop && this.#dropArmed;
+    this.#easing = RULES.steerEasing[controls.source];
     this.#targetX = Math.min(Math.max(controls.pointerX, 0), 1) * WORLD.width;
 
     const block = this.fallingPiece;
     const canRotate = block && block.shape !== "special";
     if (controls.rotate && !this.#rotateWasDown && canRotate) {
       Body.rotate(block, RULES.rotationStep);
+      // Drawn at its old angle at first, see turnDecay.
+      block.turn = (block.turn ?? 0) - RULES.rotationStep;
     }
     this.#rotateWasDown = controls.rotate;
   }
@@ -301,7 +322,7 @@ export class Game {
 
     const seconds = PHYSICS.stepMs / 1000;
     const reach = RULES.steerSpeed * seconds;
-    const distance = this.#targetX - block.position.x;
+    const distance = (this.#targetX - block.position.x) * this.#easing;
 
     Body.setPosition(block, {
       x: block.position.x + Math.min(Math.max(distance, -reach), reach),

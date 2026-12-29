@@ -1,5 +1,6 @@
 import { VISION } from "../config.js";
 import { idleControls } from "./controls.js";
+import { createHandRecognizer } from "./hand-recognizer.js";
 
 export const CameraStatus = Object.freeze({
   IDLE: "idle",
@@ -22,17 +23,22 @@ const LANDMARK = Object.freeze({
 /**
  * Turns the webcam into {@link Controls}.
  *
- * MediaPipe's video recognition is synchronous, so it is driven straight from
- * the game loop via `update()` — no second animation loop and no promise chain
- * that could outlive a round.
+ * Recognising a hand takes longer than a frame may take. It therefore runs in
+ * a worker: the game hands over a camera picture, keeps drawing, and picks up
+ * the result when it arrives. Only where the worker cannot start does the
+ * recognition run on the page itself.
  */
 export class GestureInput {
   #video;
   #overlay;
   #overlayCtx;
-  /** The MediaPipe module, only loaded once the camera is actually wanted. */
-  #mediapipe = null;
-  #recognizer = null;
+  /** @type {Worker | null} */
+  #worker = null;
+  /** Recognition on the page, only used without a worker. */
+  #recognize = null;
+  /** True while a picture is being worked on; newer ones are skipped. */
+  #busy = false;
+  #now = 0;
   #stream = null;
   #onStatusChange;
 
@@ -78,8 +84,7 @@ export class GestureInput {
     this.#setStatus(CameraStatus.LOADING);
 
     try {
-      this.#mediapipe ??= await import(VISION.moduleUrl);
-      this.#recognizer ??= await this.#createRecognizer();
+      if (!this.#worker && !this.#recognize) await this.#loadRecognizer();
     } catch (error) {
       this.#setStatus(CameraStatus.FAILED, error);
       return;
@@ -87,7 +92,13 @@ export class GestureInput {
 
     try {
       this.#stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user" },
+        // More pixels only cost time, the model scales them down anyway.
+        video: {
+          facingMode: "user",
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          frameRate: { ideal: 60 },
+        },
       });
       this.#video.srcObject = this.#stream;
       await this.#video.play();
@@ -102,21 +113,20 @@ export class GestureInput {
     }
   }
 
-  async #createRecognizer() {
-    const { FilesetResolver, GestureRecognizer } = this.#mediapipe;
-    const vision = await FilesetResolver.forVisionTasks(VISION.wasmBaseUrl);
-    const create = (delegate) =>
-      GestureRecognizer.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: VISION.modelUrl, delegate },
-        runningMode: "VIDEO",
-        numHands: 1,
-      });
-
+  async #loadRecognizer() {
     try {
-      return await create("GPU");
-    } catch {
-      // Some phones and older machines have no usable GPU backend.
-      return create("CPU");
+      this.#worker = await startWorker();
+      this.#worker.onmessage = ({ data }) => {
+        this.#busy = false;
+        if (data.type === "failed") {
+          this.#setStatus(CameraStatus.FAILED, data.message);
+        } else if (this.#status === CameraStatus.RUNNING) {
+          this.#handleResult(data.result);
+        }
+      };
+    } catch (error) {
+      console.warn("Hand recognition runs without a worker.", error);
+      this.#recognize = await createHandRecognizer();
     }
   }
 
@@ -124,15 +134,18 @@ export class GestureInput {
     this.#stream?.getTracks().forEach((track) => track.stop());
     this.#stream = null;
     this.#video.srcObject = null;
-    this.#recognizer?.close();
-    this.#recognizer = null;
+    this.#worker?.terminate();
+    this.#worker = null;
+    this.#recognize = null;
+    this.#busy = false;
     this.#controls = idleControls();
     this.#setStatus(CameraStatus.IDLE);
   }
 
   /** @param {number} now timestamp of the current frame, in ms */
   update(now) {
-    if (this.#status !== CameraStatus.RUNNING || !this.#recognizer) return;
+    this.#now = now;
+    if (this.#status !== CameraStatus.RUNNING || this.#busy) return;
 
     const video = this.#video;
     if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
@@ -142,20 +155,34 @@ export class GestureInput {
     if (video.currentTime === this.#lastFrameTime) return;
     this.#lastFrameTime = video.currentTime;
 
-    let result;
-    try {
-      result = this.#recognizer.recognizeForVideo(video, now);
-    } catch (error) {
-      this.#setStatus(CameraStatus.FAILED, error);
+    if (this.#worker) {
+      this.#sendToWorker(video, now);
       return;
     }
+    try {
+      this.#handleResult(this.#recognize(video, now));
+    } catch (error) {
+      this.#setStatus(CameraStatus.FAILED, error);
+    }
+  }
 
-    this.#applyResult(result, now);
+  async #sendToWorker(video, timestamp) {
+    this.#busy = true;
+    try {
+      const image = await createImageBitmap(video);
+      this.#worker?.postMessage({ image, timestamp }, [image]);
+    } catch {
+      // The picture was not ready; the next one will be.
+      this.#busy = false;
+    }
+  }
+
+  #handleResult(result) {
+    this.#applyResult(result, this.#now);
     this.#drawPreview(result);
   }
 
-  #applyResult(result, now) {
-    const landmarks = result.landmarks?.[0];
+  #applyResult({ landmarks, gesture }, now) {
     const previous = this.#controls;
 
     if (!landmarks) {
@@ -170,8 +197,6 @@ export class GestureInput {
       return;
     }
 
-    const gesture = result.gestures?.[0]?.[0]?.categoryName.toLowerCase();
-
     this.#controls = {
       present: true,
       // The preview is mirrored, so moving the hand right has to move the
@@ -185,7 +210,7 @@ export class GestureInput {
     };
   }
 
-  #drawPreview(result) {
+  #drawPreview({ landmarks }) {
     const canvas = this.#overlay;
     const width = Math.round(canvas.clientWidth * (window.devicePixelRatio || 1));
     const height = Math.round(
@@ -201,7 +226,7 @@ export class GestureInput {
     const ctx = this.#overlayCtx;
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = "#fff";
-    for (const { x, y } of result.landmarks?.[0] ?? []) {
+    for (const { x, y } of landmarks ?? []) {
       ctx.beginPath();
       // Mirrored, so the dots move with the hand like in a mirror.
       ctx.arc((1 - x) * width, y * height, width * 0.006, 0, 2 * Math.PI);
@@ -217,6 +242,22 @@ export class GestureInput {
     else if (error) console.error(`Gesture input: ${status}`, error);
     this.#onStatusChange(status, error);
   }
+}
+
+/** @returns {Promise<Worker>} once its model is loaded */
+function startWorker() {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./hand-worker.js", import.meta.url));
+    const fail = (reason) => {
+      worker.terminate();
+      reject(reason);
+    };
+    worker.onerror = (event) => fail(event.message);
+    worker.onmessage = ({ data }) => {
+      if (data.type === "ready") resolve(worker);
+      else fail(data.message);
+    };
+  });
 }
 
 function averageX(landmarks) {

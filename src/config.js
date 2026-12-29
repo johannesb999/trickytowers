@@ -84,7 +84,15 @@ export const RULES = Object.freeze({
   dropSpeed: 10 * 60,
   /** Fastest a piece follows the player sideways, in world pixels per second. */
   steerSpeed: 16 * 60,
+  /**
+   * Share of the remaining way a piece covers per physics step. The camera
+   * delivers fewer and shakier positions than the screen shows frames; easing
+   * towards them hides both.
+   */
+  steerEasing: { hand: 0.3, manual: 1 },
   rotationStep: -Math.PI / 2,
+  /** Share of a turn still visible after each step: it swings, not jumps. */
+  turnDecay: 0.7,
 });
 
 /** Coloured squares around the title, see src/game/decor.js. */
@@ -117,7 +125,9 @@ export const UI = Object.freeze({
 });
 
 export const VISION = Object.freeze({
-  moduleUrl: "@mediapipe/tasks-vision",
+  // A full address, because the import map of the page does not reach workers.
+  moduleUrl:
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17/vision_bundle.mjs",
   /**
    * Share of the camera picture on each side that already maps to the edge of
    * the playfield, so the hand never has to leave the picture to get there.

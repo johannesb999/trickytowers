@@ -254,8 +254,8 @@ kbd {
 }
 
 .demo__recording {
-  width: min(46vmin, 44vh, 34rem);
-  aspect-ratio: 16 / 9;
+  width: min(42vmin, 44vh, 34rem);
+  height: auto;
   object-fit: contain;
   /* The recordings show a right hand; mirrored they match the camera. */
   transform: scaleX(-1);
@@ -369,7 +369,7 @@ kbd {
 }
 
 .help {
-  max-width: 44ch;
+  max-width: min(44ch, 78vw);
   margin: 0;
   color: var(--text-muted);
   font-size: var(--font-size-sm);

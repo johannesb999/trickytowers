@@ -33,7 +33,7 @@ export class Stage {
     this.#bar = bar;
     this.#container = container;
     this.#canvas = container.querySelector("canvas");
-    this.#context = this.#canvas.getContext("2d");
+    this.#context = this.#canvas.getContext("2d", { alpha: false });
 
     const fit = () => {
       this.#fit();
@@ -96,7 +96,8 @@ export class Stage {
     const zoom = this.#scale * this.#pixelRatio;
 
     context.setTransform(1, 0, 0, 1, 0, 0);
-    context.clearRect(0, 0, this.#canvas.width, this.#canvas.height);
+    context.fillStyle = "#000";
+    context.fillRect(0, 0, this.#canvas.width, this.#canvas.height);
     context.setTransform(
       zoom, 0, 0, zoom, -this.#view.left * zoom, -this.#view.top * zoom
     );
@@ -104,8 +105,10 @@ export class Stage {
     this.#drawDecor(decor);
 
     if (game.recordLineY !== null) this.#drawRecordLine(game);
-    if (game.fallingPiece) this.#drawGuide(game.fallingPiece);
-    for (const body of game.bodies) this.#drawBody(body);
+    if (game.fallingPiece) {
+      this.#drawGuide(game.fallingPiece, game.stepProgress);
+    }
+    for (const body of game.bodies) this.#drawBody(body, game.stepProgress);
   }
 
   /** The squares fade in below the logo and the record, to keep both readable. */
@@ -143,23 +146,34 @@ export class Stage {
   }
 
   /** Shows where the piece would come down, which is hard to judge in mid-air. */
-  #drawGuide({ bounds }) {
-    const top = bounds.max.y;
+  #drawGuide(piece, progress) {
+    const { bounds, position } = piece;
+    const pose = poseBetweenSteps(piece, progress);
+    const left = bounds.min.x + pose.x - position.x;
+    const top = bounds.max.y + pose.y - position.y;
     const height = PLATFORM.y - PLATFORM.height / 2 - top;
     if (height <= 0) return;
     this.#context.fillStyle = PALETTE.guide;
     this.#context.fillRect(
-      bounds.min.x, top, bounds.max.x - bounds.min.x, height
+      left, top, bounds.max.x - bounds.min.x, height
     );
   }
 
-  #drawBody(body) {
+  #drawBody(body, progress) {
+    const context = this.#context;
+    const pose = poseBetweenSteps(body, progress);
+    context.save();
+    context.translate(pose.x, pose.y);
+    context.rotate(pose.angle - body.angle);
+    context.translate(-body.position.x, -body.position.y);
+
     // The first part of a compound body is its hull, not something to draw.
     const parts = body.parts.length > 1 ? body.parts.slice(1) : body.parts;
     for (const part of parts) {
       if (part.render.sprite?.texture) this.#drawSprite(part);
       else this.#drawShape(part);
     }
+    context.restore();
   }
 
   #drawShape({ vertices, render }) {
@@ -194,4 +208,15 @@ export class Stage {
     }
     context.restore();
   }
+}
+
+/** Position and angle of a body at the moment this frame shows. */
+function poseBetweenSteps({ position, angle, turn = 0, lastPose }, progress) {
+  const shown = { x: position.x, y: position.y, angle: angle + turn };
+  if (!lastPose) return shown;
+  return {
+    x: lastPose.x + (shown.x - lastPose.x) * progress,
+    y: lastPose.y + (shown.y - lastPose.y) * progress,
+    angle: lastPose.angle + (shown.angle - lastPose.angle) * progress,
+  };
 }

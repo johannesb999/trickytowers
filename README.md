@@ -37,8 +37,8 @@ npm start
 Danach <http://localhost:5501> öffnen. Die VS-Code-Erweiterung Live Server
 funktioniert genauso.
 
-Es gibt keinen Build-Schritt. Die Bibliotheken kommen über die Import-Map in
-`index.html` von jsDelivr. Die Versionen dort entsprechen denen in
+Es gibt keinen Build-Schritt. Die Bibliotheken kommen von jsDelivr: Matter.js
+über die Import-Map in `index.html`, MediaPipe über `src/config.js`. Die Versionen dort entsprechen denen in
 `package.json`, bei einem Update also beide Stellen anpassen.
 
 ## Aufbau
@@ -57,7 +57,9 @@ src/
     decor.js               farbige Quadrate um den Titel
   input/
     controls.js            gemeinsames Eingabeformat, Zusammenführen der Quellen
-    gesture-input.js       Webcam + MediaPipe
+    gesture-input.js       Webcam, Ergebnisse der Handerkennung
+    hand-worker.js         Handerkennung neben dem Spiel, damit nichts ruckelt
+    hand-recognizer.js     MediaPipe laden und aufrufen
     manual-input.js        Tastatur, Knöpfe und Touch
   ui/
     hud.js                 Punktestand, Hinweise, Statusmeldungen

@@ -9,16 +9,20 @@ Gestenerkennung mit
 
 ## Steuerung
 
-| Geste               | Taste            | Wirkung                  |
-| ------------------- | ---------------- | ------------------------ |
-| Hand zeigen         | beliebige Taste  | Runde starten            |
-| Hand seitlich       | `←` `→` / `A` `D` | Block verschieben        |
-| Faust ballen        | `↑` / `W` / Leertaste | Block um 90° drehen |
-| Daumen runter       | `↓` / `S`        | Block schneller fallen lassen |
+| Geste        | Touch                  | Taste                 | Wirkung                       |
+| ------------ | ---------------------- | --------------------- | ----------------------------- |
+| Hand zeigen  | „Spielen“ oder tippen  | beliebige Spieltaste  | Runde starten                 |
+| Hand seitlich | ziehen, `‹` `›`       | `←` `→` / `A` `D`     | Block verschieben             |
+| Faust ballen | tippen, Drehen-Knopf   | `↑` / `W` / Leertaste | Block um 90° drehen           |
+| Daumen runter | nach unten wischen, Fallen-Knopf | `↓` / `S`   | Block schneller fallen lassen |
 
-Die Runde endet, wenn der Turm den oberen Rand erreicht oder sieben Sekunden
-lang niemand spielt. Ohne Kamera (oder wenn der Zugriff verweigert wird) lässt
-sich das Spiel komplett mit der Tastatur spielen.
+Die Runde endet, wenn der Turm den oberen Rand erreicht oder niemand mehr
+spielt (vor der Kamera nach 7 Sekunden, sonst nach 20). Der Rekord bleibt im
+Browser gespeichert.
+
+Am Rechner startet die Kamera von selbst, so läuft auch die Installation im
+Schaufenster. Auf Touch-Geräten startet sie erst über „Mit Handgesten spielen“,
+weil die Handerkennung mehrere Megabyte lädt.
 
 ## Lokal starten
 
@@ -44,6 +48,7 @@ index.html                 Markup, Import-Map
 styles/main.css            Layout (Hochformat gestapelt, Querformat mit Seitenspalte)
 src/
   main.js                  Verdrahtung und die eine Spielschleife
+  storage.js               Rekord im Browser speichern
   config.js                alle Stellschrauben: Weltgröße, Physik, Regeln, Farben
   game/
     game.js                Zustände (Attract / Spiel / Einsturz) und Spielregeln
@@ -52,7 +57,7 @@ src/
   input/
     controls.js            gemeinsames Eingabeformat, Zusammenführen der Quellen
     gesture-input.js       Webcam + MediaPipe
-    keyboard-input.js      Tastatur als Alternative
+    manual-input.js        Tastatur, Knöpfe und Touch
   ui/
     hud.js                 Punktestand, Hinweise, Statusmeldungen
 assets/                    Bilder, GIFs, Logo

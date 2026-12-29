@@ -1,6 +1,6 @@
 /**
  * The one shape the game reads its input from, so it never has to know whether
- * a hand in front of a webcam or a keyboard is driving it.
+ * a hand in front of a webcam, a keyboard or a touchscreen is driving it.
  *
  * @typedef {object} Controls
  * @property {boolean} present  A player is currently being detected.
@@ -9,6 +9,7 @@
  * @property {boolean} rotate   Turn the falling piece (held, not a pulse — the
  *                              game triggers on the rising edge).
  * @property {boolean} drop     Push the falling piece down.
+ * @property {"hand" | "manual"} source Where the input comes from.
  * @property {boolean} taunt    Easter egg gesture.
  * @property {number}  activeAt Timestamp of the last real activity from this
  *                              source, used to pick between sources.
@@ -22,6 +23,7 @@ export function idleControls() {
     rotate: false,
     drop: false,
     taunt: false,
+    source: "manual",
     activeAt: 0,
   };
 }
@@ -48,5 +50,6 @@ export function mergeControls(...sources) {
   }
 
   merged.pointerX = primary.pointerX;
+  merged.source = primary.source;
   return merged;
 }

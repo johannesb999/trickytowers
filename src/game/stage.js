@@ -1,8 +1,11 @@
 import Matter from "matter-js";
 
-import { PALETTE, WORLD } from "../config.js";
+import { PALETTE, PLATFORM, WORLD } from "../config.js";
 
 const { Render } = Matter;
+
+/** Sharper than this is not visible, but costs phones a lot of fill rate. */
+const MAX_PIXEL_RATIO = 2;
 
 const WORLD_ASPECT = WORLD.width / WORLD.height;
 
@@ -60,7 +63,7 @@ export function createStage({ engine, container, frame }) {
     // is both the fit scale and the device pixel ratio in one number.
     Render.setPixelRatio(
       render,
-      (width / WORLD.width) * (window.devicePixelRatio || 1)
+      (width / WORLD.width) * Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO)
     );
     // setPixelRatio writes the unscaled world size onto the canvas as inline
     // styles; the canvas has to fill the frame instead.
@@ -74,8 +77,13 @@ export function createStage({ engine, container, frame }) {
 
   return {
     render,
-    draw(now) {
+    /**
+     * @param {number} now
+     * @param {Matter.Body | null} fallingPiece gets a faint guide to the ground
+     */
+    draw(now, fallingPiece) {
       Render.world(render, now);
+      if (fallingPiece) drawGuide(render, fallingPiece);
     },
     destroy() {
       observer.disconnect();
@@ -83,4 +91,17 @@ export function createStage({ engine, container, frame }) {
       render.canvas.remove();
     },
   };
+}
+
+/** Shows where the piece would come down, which is hard to judge in mid-air. */
+function drawGuide({ context, options }, { bounds }) {
+  const top = Math.max(bounds.max.y, 0);
+  const height = PLATFORM.y - PLATFORM.height / 2 - top;
+  if (height <= 0) return;
+
+  context.save();
+  context.setTransform(options.pixelRatio, 0, 0, options.pixelRatio, 0, 0);
+  context.fillStyle = PALETTE.guide;
+  context.fillRect(bounds.min.x, top, bounds.max.x - bounds.min.x, height);
+  context.restore();
 }

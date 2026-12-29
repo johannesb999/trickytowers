@@ -1,9 +1,28 @@
+/* Breakpoints: 48rem wide = side columns, 30rem high = landscape phone. */
 :root {
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --radius-2: 0.5rem;
+  --radius-3: 0.75rem;
+  --font-size-sm: 0.8125rem;
+  --font-size-md: 1rem;
+  --control-size: 3.5rem;
+  --border-width: 1px;
+  --focus-width: 3px;
+
   --color-page: #343434;
   --color-field: #000;
   --color-text: #fff;
-  --color-text-muted: rgb(255 255 255 / 0.65);
+  --color-text-muted: rgb(255 255 255 / 0.72);
   --color-overlay: rgb(0 0 0 / 0.72);
+  --color-accent: #ff6400;
+  --color-on-accent: #000;
+  --color-control: rgb(255 255 255 / 0.12);
+  --color-control-active: rgb(255 255 255 / 0.32);
+  --color-border: rgb(255 255 255 / 0.35);
+  --focus-ring: #fff;
 
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --gutter: clamp(0.75rem, 2.5vmin, 2rem);
@@ -31,6 +50,16 @@ img {
   max-width: 100%;
 }
 
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-width);
+}
+
 [hidden] {
   display: none !important;
 }
@@ -40,7 +69,8 @@ img {
 /*
  * Phones and portrait screens: logo, playfield, hints stacked.
  * The app is exactly one viewport tall so the playfield row has a definite
- * height to scale into.
+ * height to scale into. Hints and touch buttons share one cell, so the
+ * playfield keeps its size when a round starts.
  */
 .app {
   height: 100vh;
@@ -53,18 +83,21 @@ img {
     "stage"
     "hints";
   gap: calc(var(--gutter) * 0.75);
-  padding: var(--gutter);
-  padding-top: max(var(--gutter), env(safe-area-inset-top));
-  padding-bottom: max(var(--gutter), env(safe-area-inset-bottom));
+  padding:
+    max(var(--gutter), env(safe-area-inset-top))
+    max(var(--gutter), env(safe-area-inset-right))
+    max(var(--gutter), env(safe-area-inset-bottom))
+    max(var(--gutter), env(safe-area-inset-left));
+  overscroll-behavior: none;
 }
 
 /*
- * Wide screens: the playfield sits centred with the hints in the left column,
- * the empty right column keeps it centred.
+ * Wide screens and landscape phones: the playfield sits centred with the hints
+ * in the left column, the right column keeps it centred.
  */
-@media (min-width: 48rem) and (min-aspect-ratio: 4 / 5) {
+@media (min-width: 48rem) and (min-aspect-ratio: 4 / 5), (orientation: landscape) and (max-height: 30rem) {
   .app {
-    grid-template-columns: minmax(11rem, 1fr) minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas:
       "brand stage ."
@@ -91,7 +124,11 @@ img {
   place-items: center;
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  /* Dragging steers the piece; the page must not scroll or select text. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* Sized in px by src/game/stage.js to the largest box with the world's aspect ratio. */
@@ -116,27 +153,95 @@ img {
   opacity: 0.8;
 }
 
-.stage__status {
+/* Start button and result, on top of the playfield between two rounds. */
+.menu {
   position: absolute;
-  inset: auto 6% 42% 6%;
-  margin: 0;
-  padding: 0.75em 1em;
-  border-radius: 0.5em;
-  background: var(--color-overlay);
-  font-size: 0.875rem;
-  font-size: max(0.75rem, 3.6cqw);
-  line-height: 1.4;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: 6%;
   text-align: center;
   transition:
     opacity var(--fade),
     visibility var(--fade);
 }
 
-/* Only relevant before a round; during play it would cover the tower. */
-[data-state="playing"] .stage__status,
-[data-state="collapsing"] .stage__status {
+[data-state="playing"] .menu,
+[data-state="collapsing"] .menu__start {
   opacity: 0;
   visibility: hidden;
+}
+
+.menu__result {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-3);
+  background: var(--color-overlay);
+}
+
+.menu__label {
+  color: var(--color-text-muted);
+}
+
+.menu__value {
+  font-size: clamp(2.5rem, 18cqw, 6rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.menu__record {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.menu__start {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+
+.menu__status {
+  max-width: 30ch;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-2);
+  background: var(--color-overlay);
+  font-size: max(0.8125rem, 3.4cqw);
+  line-height: 1.4;
+}
+
+.button {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-2);
+  background: var(--color-overlay);
+  font-size: var(--font-size-md);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.button--primary {
+  min-height: 3rem;
+  padding-inline: calc(var(--space-4) * 2);
+  border-color: transparent;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+/* With the camera running a raised hand starts the round (a tap still works). */
+[data-camera="running"] [data-start],
+[data-camera="running"] .button--camera,
+[data-camera="loading"] .button--camera,
+[data-camera="unsupported"] .button--camera {
+  display: none;
 }
 
 /* Font sizes scale with the playfield (cqw = 1% of its width). */
@@ -229,27 +334,29 @@ img {
   line-height: 1.35;
 }
 
-.hints__keyboard {
+.hints__keyboard,
+.hints__touch,
+.hints__hand {
   display: none;
   margin: 0;
+}
+
+.hints__touch,
+.hints__hand {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
 }
 
 kbd {
   display: inline-block;
   min-width: 1.6em;
   padding: 0.05em 0.35em;
-  border: 1px solid rgb(255 255 255 / 0.35);
+  border: var(--border-width) solid var(--color-border);
   border-radius: 0.3em;
   font-family: inherit;
   font-size: 0.9em;
   text-align: center;
-}
-
-/* Keep the stacked layout compact on small phones. */
-@media (max-width: 47.99rem) and (max-height: 44rem) {
-  .hint__label {
-    display: none;
-  }
 }
 
 @media (min-width: 48rem) and (min-aspect-ratio: 4 / 5) {
@@ -269,27 +376,142 @@ kbd {
   }
 }
 
-/* The keyboard fallback only makes sense where there probably is a keyboard. */
+/* The keyboard hint only makes sense where there probably is a keyboard. */
 @media (min-width: 48rem) and (min-aspect-ratio: 4 / 5) and (hover: hover) and (pointer: fine) {
   .hints__keyboard {
     display: block;
   }
 }
 
-/* Landscape phones: very little height, so drop the extras. */
-@media (min-width: 48rem) and (max-height: 30rem) {
-  .hint__label,
+/* Small upright windows: the playfield needs the height more. */
+@media (max-width: 47.99rem) and (max-height: 50rem) {
+  .hint__image {
+    max-width: 7rem;
+  }
+}
+
+/* Little height: no room for the recordings. */
+@media (orientation: landscape) and (max-height: 30rem) {
+  .hints__list,
   .hints__keyboard {
     display: none;
   }
 
+  .hints {
+    align-content: end;
+    padding-bottom: 0;
+  }
+}
+
+/* --------------------------------------------------------------- controls -- */
+
+/* On-screen buttons, only on touch devices and only during a round. */
+.controls {
+  display: none;
+}
+
+@media (pointer: coarse) {
   .hints__list {
-    grid-template-columns: repeat(2, minmax(0, 7rem));
+    display: none;
+  }
+
+  .hints__touch {
+    display: block;
+  }
+
+  [data-camera="running"] .hints__touch {
+    display: none;
+  }
+
+  [data-camera="running"] .hints__hand {
+    display: block;
   }
 
   .hints {
-    padding-bottom: 0;
+    min-height: var(--control-size);
   }
+
+  /* The buttons take over this cell at once. */
+  [data-state="playing"] .hints {
+    opacity: 0;
+    visibility: hidden;
+    transition: none;
+  }
+
+  .controls {
+    grid-area: hints;
+    align-self: center;
+    display: flex;
+    justify-content: space-between;
+    visibility: hidden;
+  }
+
+  [data-state="playing"] .controls {
+    visibility: visible;
+  }
+
+  .controls__side {
+    display: flex;
+    gap: var(--space-3);
+  }
+}
+
+@media (pointer: coarse) and (min-width: 48rem) and (min-aspect-ratio: 4 / 5), (pointer: coarse) and (orientation: landscape) and (max-height: 30rem) {
+  /* One pair per thumb, left and right of the playfield. */
+  .controls {
+    display: contents;
+  }
+
+  .controls__side {
+    grid-row: 2;
+    align-self: end;
+    flex-wrap: wrap;
+  }
+
+  .controls__side--move {
+    grid-column: 1;
+  }
+
+  .controls__side--act {
+    grid-column: 3;
+    justify-content: flex-end;
+  }
+}
+
+.control {
+  display: grid;
+  place-items: center;
+  width: var(--control-size);
+  height: var(--control-size);
+  padding: 0;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-3);
+  background: var(--color-control);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.control:active {
+  background: var(--color-control-active);
+}
+
+.icon {
+  width: 1.75rem;
+  height: 1.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
 }
 
 /* ------------------------------------------------------------------ misc -- */
@@ -314,7 +536,7 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .hints,
-  .stage__status {
+  .menu {
     transition: none;
   }
 }

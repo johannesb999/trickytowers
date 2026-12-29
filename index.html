@@ -8,7 +8,7 @@
     />
     <meta
       name="description"
-      content="Tricky Towers: Stapel Blöcke mit Handgesten vor der Webcam zum höchsten Turm."
+      content="Tricky Towers: Stapel Blöcke zum höchsten Turm, mit Handgesten vor der Kamera, per Touch oder mit der Tastatur."
     />
     <meta name="theme-color" content="#343434" />
     <title>Tricky Towers</title>
@@ -37,7 +37,15 @@
   </head>
 
   <body>
-    <div class="app" data-app data-state="attract" data-hints="visible">
+    <!-- Every icon of the page; used through <use href="#icon-…">. -->
+    <svg class="icon-sprite" aria-hidden="true" focusable="false">
+      <symbol id="icon-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></symbol>
+      <symbol id="icon-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></symbol>
+      <symbol id="icon-drop" viewBox="0 0 24 24"><path d="M12 4v12M6 11l6 6 6-6M5 21h14" /></symbol>
+      <symbol id="icon-rotate" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.5-5.4M8 2.5L7.2 7l4.6.6" /></symbol>
+    </svg>
+
+    <div class="app" data-app data-state="attract" data-hints="visible" data-camera="idle">
       <header class="brand">
         <img
           class="brand__logo"
@@ -53,15 +61,32 @@
           <!-- The Matter.js canvas is inserted here by src/game/stage.js. -->
           <canvas class="stage__tracker" data-tracker aria-hidden="true"></canvas>
 
-          <div class="score" aria-live="polite">
+          <div class="score">
             <span class="score__value" data-hud="score">0</span>
-            <span class="score__label">Gestapelte Blöcke</span>
+            <span class="score__label">Turmhöhe</span>
             <span class="score__best" data-hud="best" hidden>
-              Bester Turm: <span data-hud="best-value">0</span>
+              Rekord: <span data-hud="best-value">0</span>
             </span>
           </div>
 
-          <p class="stage__status" data-hud="status" role="status" hidden></p>
+          <div class="menu">
+            <p class="menu__result" data-hud="result" role="status" hidden>
+              <span class="menu__label">Dein Turm</span>
+              <span class="menu__value" data-hud="result-value">0</span>
+              <span class="menu__record" data-hud="result-record" hidden>
+                Neuer Rekord
+              </span>
+            </p>
+            <div class="menu__start">
+              <button class="button button--primary" type="button" data-start>
+                <span data-hud="start-label">Spielen</span>
+              </button>
+              <button class="button button--camera" type="button" data-start-camera>
+                Mit Handgesten spielen
+              </button>
+              <p class="menu__status" data-hud="status" role="status" hidden></p>
+            </div>
+          </div>
 
           <img
             class="easter-egg"
@@ -98,14 +123,44 @@
             />
             <span class="hint__label">Faust ballen: Block drehen</span>
           </li>
+          <li class="hint">
+            <span class="hint__label">Daumen runter: Block fallen lassen</span>
+          </li>
         </ul>
         <p class="hints__keyboard">
           Ohne Kamera: <kbd>←</kbd> <kbd>→</kbd> bewegen, <kbd>↑</kbd> drehen,
           <kbd>↓</kbd> fallen lassen
         </p>
+        <p class="hints__touch">
+          Ziehen verschiebt den Block, Tippen dreht ihn, nach unten wischen
+          lässt ihn fallen.
+        </p>
+        <p class="hints__hand">
+          Hand bewegen verschiebt den Block, eine Faust dreht ihn, Daumen runter
+          lässt ihn fallen.
+        </p>
       </aside>
 
-      <video class="camera" data-camera muted playsinline></video>
+      <div class="controls" role="group" aria-label="Tasten">
+        <div class="controls__side controls__side--move">
+          <button class="control" type="button" data-action="left" aria-label="Nach links">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-left" /></svg>
+          </button>
+          <button class="control" type="button" data-action="right" aria-label="Nach rechts">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-right" /></svg>
+          </button>
+        </div>
+        <div class="controls__side controls__side--act">
+          <button class="control" type="button" data-action="drop" aria-label="Fallen lassen">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-drop" /></svg>
+          </button>
+          <button class="control" type="button" data-action="rotate" aria-label="Drehen">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#icon-rotate" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <video class="camera" data-video muted playsinline></video>
     </div>
 
     <noscript>

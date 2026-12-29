@@ -45,7 +45,7 @@ Es gibt keinen Build-Schritt. Die Bibliotheken kommen über die Import-Map in
 
 ```
 index.html                 Markup, Import-Map
-styles/main.css            Layout (Hochformat gestapelt, Querformat mit Seitenspalte)
+styles/main.css            Tokens und Layout
 src/
   main.js                  Verdrahtung und die eine Spielschleife
   storage.js               Rekord im Browser speichern
@@ -53,7 +53,8 @@ src/
   game/
     game.js                Zustände (Attract / Spiel / Einsturz) und Spielregeln
     blocks.js              Blockformen und ihre Häufigkeit
-    stage.js               Matter-Renderer, skaliert die Welt auf den Bildschirm
+    stage.js               zeichnet die Welt über das ganze Fenster
+    decor.js               farbige Quadrate um den Titel
   input/
     controls.js            gemeinsames Eingabeformat, Zusammenführen der Quellen
     gesture-input.js       Webcam + MediaPipe
@@ -63,9 +64,11 @@ src/
 assets/                    Bilder, GIFs, Logo
 ```
 
-Die Spielwelt hat immer dieselbe logische Größe (392 × 672). Nur die Darstellung
-wird an das Fenster angepasst, sodass sich das Spiel auf Handy und Monitor
-gleich anfühlt.
+Das Spiel füllt immer das ganze Fenster, ein sichtbares Spielfeld gibt es nicht.
+Die Bahn, in der die Blöcke fallen, ist auf jedem Gerät gleich breit (392
+Einheiten) und liegt in der Mitte. `stage.js` zeigt drumherum so viel leeren
+Raum, wie das Fenster hergibt. Auf hohen Bildschirmen passt deshalb ein höherer
+Turm. Ein Punkt der Höhe entspricht 30 Einheiten und wird als Meter angezeigt.
 
 ## Deployment
 
@@ -76,5 +79,9 @@ Lokal:
 ```bash
 docker build -t trickytowers . && docker run --rm -p 8080:80 trickytowers
 ```
+
+Beim Bauen wandern `src` und `styles` in einen Ordner, der nach ihrem Inhalt
+benannt ist. So lädt der Browser nach einem Release nie alte und neue Dateien
+gemischt.
 
 Außerhalb von `localhost` braucht die Kamera HTTPS.

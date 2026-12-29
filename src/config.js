@@ -1,12 +1,17 @@
 /**
  * Every tunable value of the game lives here.
  *
- * The physics world runs at a fixed logical resolution (`WORLD`). The renderer
- * scales that world to fit the viewport, so all values below are in logical
- * world pixels and stay constant no matter how large the window is.
+ * All values are in world units and stay the same no matter how large the
+ * window is; src/game/stage.js decides how much of the world is visible.
  */
 
-export const WORLD = Object.freeze({ width: 392, height: 672 });
+export const WORLD = Object.freeze({
+  /** Width of the lane the player can steer in. */
+  width: 392,
+  height: 672,
+  /** Room above the platform that is always visible. Tall screens show more. */
+  minHeight: 640,
+});
 
 export const PHYSICS = Object.freeze({
   gravityY: 0.35,
@@ -38,7 +43,7 @@ export const PLATFORM = Object.freeze({
   width: WORLD.width / 2,
   height: PLATFORM_HEIGHT,
   y: WORLD.height - 2 * GRID_UNIT - GROUND.height / 2 + PLATFORM_HEIGHT / 4,
-  color: "#848484",
+  color: "#fff",
 });
 
 export const PALETTE = Object.freeze({
@@ -48,13 +53,21 @@ export const PALETTE = Object.freeze({
   indigo: "#544BAD",
   blue: "#009BF5",
   guide: "rgb(255 255 255 / 0.08)",
+  record: "rgb(255 255 255 / 0.6)",
   outline: "black",
-  background: "black",
 });
 
+export const BLOCK_COLORS = Object.freeze([
+  PALETTE.orange,
+  PALETTE.green,
+  PALETTE.magenta,
+  PALETTE.indigo,
+  PALETTE.blue,
+]);
+
 export const RULES = Object.freeze({
-  /** A piece coming to rest above this line tops the tower out. */
-  topOutY: 20,
+  /** A piece coming to rest this close to the upper edge tops the tower out. */
+  topOutMargin: 20,
   /** Grace period between a piece landing and the next one spawning. */
   settleDelayMs: 200,
   /**
@@ -74,13 +87,15 @@ export const RULES = Object.freeze({
   rotationStep: -Math.PI / 2,
 });
 
-/** Decorative pieces that fly through the attract screen. */
+/** Coloured squares around the title, see src/game/decor.js. */
 export const DECOR = Object.freeze({
-  perBurst: 10,
-  burstIntervalMs: 300,
-  lifetimeMs: 2000,
-  size: 24,
-  maxSpeed: 5,
+  /** One square per this much visible world area. */
+  areaPerSquare: 13000,
+  maxSquares: 70,
+  minSpeed: 25,
+  maxSpeed: 90,
+  /** Pull that clears the screen when a round starts. */
+  exitAcceleration: 1600,
 });
 
 /** Keyboard, on-screen buttons and touch. */
@@ -95,8 +110,8 @@ export const MANUAL = Object.freeze({
 });
 
 export const UI = Object.freeze({
-  /** The playing hints stay up this long after a round starts. */
-  hintsHideDelayMs: 4000,
+  /** After this long the result makes way for the title again. */
+  resultMs: 12000,
   /** How long the easter egg gesture has to be held. */
   easterEggHoldMs: 500,
 });

@@ -1,7 +1,6 @@
 import Matter from "matter-js";
 
 import {
-  DECOR,
   GRID_UNIT,
   GROUND,
   PHYSICS,
@@ -9,12 +8,12 @@ import {
   RULES,
   WORLD,
 } from "../config.js";
-import { createBlock, createDecorBlock, randomShapeName } from "./blocks.js";
+import { createBlock, randomShapeName } from "./blocks.js";
 
 const { Bodies, Body, Composite, Engine, Events } = Matter;
 
 export const GameState = Object.freeze({
-  /** Nobody is playing: title, hints and decorative pieces. */
+  /** Nobody is playing: title, instructions or the last result. */
   ATTRACT: "attract",
   PLAYING: "playing",
   /** The round is over and the tower is falling apart. */
@@ -25,8 +24,8 @@ export const GameState = Object.freeze({
 const SCORE_UNIT = GRID_UNIT * 2;
 const SCORE_OFFSET = 17;
 
-/** Pieces enter at the top edge, half above the visible field. */
-const SPAWN_Y = 0;
+/** Wide enough to catch whatever tumbles off to the side. */
+const GROUND_WIDTH = WORLD.width * 10;
 
 export function createEngine() {
   const engine = Engine.create({
@@ -50,8 +49,6 @@ export class Game {
   #ground;
   #platform = null;
   #blocks = new Set();
-  /** @type {Map<Matter.Body, number>} decorative body -> timestamp it expires */
-  #decor = new Map();
   #current = null;
 
   #state = GameState.ATTRACT;
@@ -73,7 +70,8 @@ export class Game {
   #idleTimeoutMs = RULES.idleTimeoutMs.manual;
   #lastPointerX = 0.5;
   #lastActivityAt = 0;
-  #nextDecorBurstAt = 0;
+  /** Upper edge of the visible world: pieces enter here, the tower ends here. */
+  #topY = 0;
 
   /**
    * @param {Matter.Engine} engine
@@ -86,7 +84,7 @@ export class Game {
     this.#ground = Bodies.rectangle(
       WORLD.width / 2,
       WORLD.height + GROUND.height / 2 + GROUND.offsetBelowWorld,
-      WORLD.width,
+      GROUND_WIDTH,
       GROUND.height,
       { isStatic: true }
     );
@@ -118,6 +116,24 @@ export class Game {
     return this.#lastResult;
   }
 
+  /** Everything there is to draw. */
+  get bodies() {
+    return this.#platform ? [this.#platform, ...this.#blocks] : this.#blocks;
+  }
+
+  /** Where the record is in the world, or null when there is none to show. */
+  get recordLineY() {
+    if (this.#state !== GameState.PLAYING || this.#best === 0) return null;
+    return (
+      WORLD.height - PLATFORM.height + SCORE_OFFSET - this.#best * SCORE_UNIT
+    );
+  }
+
+  /** @param {{ top: number }} view visible part of the world */
+  setView({ top }) {
+    this.#topY = top;
+  }
+
   /** The piece being steered, or null once it has touched down. */
   get fallingPiece() {
     return this.#current && !this.#current.hasSettled ? this.#current : null;
@@ -137,7 +153,6 @@ export class Game {
     switch (this.#state) {
       case GameState.ATTRACT:
         if (controls.present) this.#startRound(controls);
-        else this.#spawnDecor(now);
         break;
 
       case GameState.PLAYING:
@@ -152,7 +167,6 @@ export class Game {
         break;
     }
 
-    this.#expireDecor(now);
     this.#stepPhysics(delta);
   }
 
@@ -193,7 +207,11 @@ export class Game {
       PLATFORM.y,
       PLATFORM.width,
       PLATFORM.height,
-      { isStatic: true, render: { fillStyle: PLATFORM.color } }
+      {
+        isStatic: true,
+        // Matter outlines static bodies on its own otherwise.
+        render: { fillStyle: PLATFORM.color, lineWidth: 0 },
+      }
     );
     Composite.add(this.#engine.world, this.#platform);
 
@@ -229,7 +247,6 @@ export class Game {
   #enterAttract() {
     this.#clearField();
     this.#score = 0;
-    this.#nextDecorBurstAt = 0;
     this.#setState(GameState.ATTRACT);
   }
 
@@ -249,7 +266,7 @@ export class Game {
   #spawnPiece() {
     const block = createBlock(randomShapeName(), {
       x: WORLD.width / 2,
-      y: SPAWN_Y,
+      y: this.#topY,
     });
     Composite.add(this.#engine.world, block);
     this.#blocks.add(block);
@@ -304,10 +321,6 @@ export class Game {
 
   #handleCollisions(pairs) {
     for (const pair of pairs) {
-      // The decorative pieces are sensors: they still report contacts, but a
-      // falling piece passing through one has not landed anywhere.
-      if (pair.isSensor) continue;
-
       const hitGround =
         pair.bodyA === this.#ground || pair.bodyB === this.#ground;
 
@@ -315,19 +328,26 @@ export class Game {
       for (const body of [pair.bodyA.parent, pair.bodyB.parent]) {
         if (!this.#blocks.has(body)) continue;
         if (hitGround) this.#despawn(body);
-        else this.#settle(body);
+        else this.#settle(body, pair.collision);
       }
     }
   }
 
-  #settle(block) {
+  #settle(block, collision) {
     if (block.hasSettled || this.#state !== GameState.PLAYING) return;
     block.hasSettled = true;
 
     // The HfG bar sticks wherever it first touches down and becomes a ledge.
-    if (block.shape === "special") Body.setStatic(block, true);
+    if (block.shape === "special") {
+      // Freezing it stops the physics from pushing it back out of whatever it
+      // landed on, so that happens here.
+      if (Math.abs(collision.normal.y) > 0.5) {
+        Body.translate(block, { x: 0, y: -collision.depth });
+      }
+      Body.setStatic(block, true);
+    }
 
-    if (block.position.y <= RULES.topOutY) {
+    if (block.position.y <= this.#topY + RULES.topOutMargin) {
       this.#endRound();
       return;
     }
@@ -353,28 +373,5 @@ export class Game {
 
     const height = WORLD.height - PLATFORM.height - highestY + SCORE_OFFSET;
     return Math.max(0, Math.round(height / SCORE_UNIT));
-  }
-
-  #spawnDecor(now) {
-    if (now < this.#nextDecorBurstAt) return;
-    this.#nextDecorBurstAt = now + DECOR.burstIntervalMs;
-
-    for (let i = 0; i < DECOR.perBurst; i++) {
-      const body = createDecorBlock({
-        size: DECOR.size,
-        maxSpeed: DECOR.maxSpeed,
-        fromLeft: i % 2 === 0,
-      });
-      Composite.add(this.#engine.world, body);
-      this.#decor.set(body, now + DECOR.lifetimeMs);
-    }
-  }
-
-  #expireDecor(now) {
-    for (const [body, expiresAt] of this.#decor) {
-      if (now < expiresAt) continue;
-      Composite.remove(this.#engine.world, body);
-      this.#decor.delete(body);
-    }
   }
 }

@@ -1,6 +1,6 @@
 import Matter from "matter-js";
 
-import { CELL, PALETTE, PLATFORM, WORLD } from "../config.js";
+import { CELL, PALETTE, PLATFORM } from "../config.js";
 
 const { Bodies, Body } = Matter;
 
@@ -11,9 +11,6 @@ const { Bodies, Body } = Matter;
  */
 const GRIP = 1;
 const SLIPPERY = 0.1;
-
-/** Intrinsic size of assets/hfg2.svg, needed to scale the sprite to its body. */
-const LOGO_TEXTURE = { width: 162, height: 24 };
 
 const SPECIAL_WIDTH = PLATFORM.width / 2;
 
@@ -80,8 +77,8 @@ const SHAPES = {
         h: CELL,
         sprite: {
           texture: "assets/hfg2.svg",
-          xScale: SPECIAL_WIDTH / LOGO_TEXTURE.width,
-          yScale: CELL / LOGO_TEXTURE.height,
+          width: SPECIAL_WIDTH,
+          height: CELL,
         },
       },
     ],
@@ -109,7 +106,7 @@ export function randomShapeName() {
 
 function partRender(part, color) {
   if (part.sprite) return { sprite: part.sprite };
-  if (part.seam) return { fillStyle: PALETTE.outline };
+  if (part.seam) return { fillStyle: PALETTE.outline, lineWidth: 0 };
   return { lineWidth: 3, strokeStyle: PALETTE.outline, fillStyle: color };
 }
 
@@ -144,33 +141,4 @@ export function createBlock(name, position) {
   block.settledAt = null;
 
   return block;
-}
-
-/** A decorative, non-colliding piece that drifts across the attract screen. */
-export function createDecorBlock({ size, maxSpeed, fromLeft }) {
-  const colors = [
-    PALETTE.orange,
-    PALETTE.green,
-    PALETTE.magenta,
-    PALETTE.indigo,
-    PALETTE.blue,
-  ];
-
-  const body = Bodies.rectangle(
-    fromLeft ? 0 : WORLD.width,
-    Math.random() * WORLD.height + 150,
-    size,
-    size,
-    {
-      isSensor: true,
-      render: { fillStyle: colors[Math.floor(Math.random() * colors.length)] },
-    }
-  );
-
-  Body.setVelocity(body, {
-    x: Math.random() * maxSpeed * (fromLeft ? 2 : -2),
-    y: 0,
-  });
-
-  return body;
 }

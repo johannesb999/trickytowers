@@ -31,16 +31,16 @@ export class ManualInput {
   #drag = null;
   #dragOffset = 0;
   #controls = idleControls();
-  #field;
+  #laneWidth;
 
   /**
    * @param {object} options
    * @param {HTMLElement} options.surface element that receives the gestures
-   * @param {HTMLElement} options.field   playfield, the reference for distances
+   * @param {() => number} options.laneWidth steerable width in CSS pixels
    * @param {Iterable<HTMLButtonElement>} options.buttons with `data-action`
    */
-  constructor({ surface, field, buttons }) {
-    this.#field = field;
+  constructor({ surface, laneWidth, buttons }) {
+    this.#laneWidth = laneWidth;
 
     window.addEventListener("keydown", this.#onKeyDown);
     window.addEventListener("keyup", (event) =>
@@ -164,7 +164,7 @@ export class ManualInput {
     // A swipe down is never perfectly straight; ignore its sideways part.
     if (!drag.dropping) {
       this.#dragOffset +=
-        ((event.clientX - drag.lastX) / this.#field.clientWidth) *
+        ((event.clientX - drag.lastX) / this.#laneWidth()) *
         MANUAL.dragGain;
     }
     drag.lastX = event.clientX;

@@ -1,32 +1,44 @@
-/* Breakpoints: 48rem wide = side columns, 30rem high = landscape phone. */
+/*
+ * One black surface like the original poster: the game fills the window, the
+ * text sits in the middle of it, the coloured squares fall around the text.
+ *
+ * Breakpoint: 30rem high in landscape = phone held sideways.
+ */
 :root {
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
-  --radius-2: 0.5rem;
-  --radius-3: 0.75rem;
-  --font-size-sm: 0.8125rem;
-  --font-size-md: 1rem;
-  --control-size: 3.5rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --font-size-sm: clamp(0.875rem, 1.9vmin, 1.5rem);
+  --font-size-md: clamp(1rem, 2vmin, 1.625rem);
+  --font-size-lg: clamp(1.25rem, 2.6vmin, 2.25rem);
+  /* Grow with the shorter side, so posters and phones keep the proportions. */
+  --font-size-title: clamp(2.25rem, 8.5vmin, 7rem);
+  --font-size-result: clamp(5rem, 26vmin, 18rem);
+  --font-size-score: clamp(1.25rem, 3.2vmin, 2.25rem);
+  --line-height-tight: 1;
+  --line-height-body: 1.45;
+  --control-size: 4rem;
   --border-width: 1px;
   --focus-width: 3px;
+  --layer-menu: 1;
+  --layer-bar: 2;
 
-  --color-page: #343434;
-  --color-field: #000;
-  --color-text: #fff;
-  --color-text-muted: rgb(255 255 255 / 0.72);
-  --color-overlay: rgb(0 0 0 / 0.72);
-  --color-accent: #ff6400;
-  --color-on-accent: #000;
-  --color-control: rgb(255 255 255 / 0.12);
-  --color-control-active: rgb(255 255 255 / 0.32);
-  --color-border: rgb(255 255 255 / 0.35);
-  --focus-ring: #fff;
+  --color-black: #000;
+  --color-white: #fff;
+  --surface-bg: var(--color-black);
+  --surface-control: rgb(255 255 255 / 0.14);
+  --surface-control-active: rgb(255 255 255 / 0.4);
+  --text-main: var(--color-white);
+  --text-muted: rgb(255 255 255 / 0.7);
+  --border-control: rgb(255 255 255 / 0.4);
+  --focus-ring: var(--color-white);
 
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --gutter: clamp(0.75rem, 2.5vmin, 2rem);
-  --fade: 400ms ease;
+  --edge: clamp(1rem, 3vmin, 2.5rem);
+  --fade: 300ms ease;
 
   color-scheme: dark;
 }
@@ -39,9 +51,12 @@
 
 html,
 body {
+  height: 100%;
   margin: 0;
-  background: var(--color-page);
-  color: var(--color-text);
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--surface-bg);
+  color: var(--text-main);
   font-family: var(--font);
 }
 
@@ -64,66 +79,24 @@ button {
   display: none !important;
 }
 
-/* ---------------------------------------------------------------- layout -- */
-
-/*
- * Phones and portrait screens: logo, playfield, hints stacked.
- * The app is exactly one viewport tall so the playfield row has a definite
- * height to scale into. Hints and touch buttons share one cell, so the
- * playfield keeps its size when a round starts.
- */
-.app {
-  height: 100vh;
-  height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas:
-    "brand"
-    "stage"
-    "hints";
-  gap: calc(var(--gutter) * 0.75);
-  padding:
-    max(var(--gutter), env(safe-area-inset-top))
-    max(var(--gutter), env(safe-area-inset-right))
-    max(var(--gutter), env(safe-area-inset-bottom))
-    max(var(--gutter), env(safe-area-inset-left));
-  overscroll-behavior: none;
-}
-
-/*
- * Wide screens and landscape phones: the playfield sits centred with the hints
- * in the left column, the right column keeps it centred.
- */
-@media (min-width: 48rem) and (min-aspect-ratio: 4 / 5), (orientation: landscape) and (max-height: 30rem) {
-  .app {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas:
-      "brand stage ."
-      "hints stage .";
-  }
-}
-
-/* ------------------------------------------------------------------ brand -- */
-
-.brand {
-  grid-area: brand;
-}
-
-.brand__logo {
-  width: clamp(5.5rem, 12vw, 9.5rem);
-  height: auto;
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.75em;
+  padding: 0.1em 0.4em;
+  border: var(--border-width) solid var(--border-control);
+  font: inherit;
 }
 
 /* ------------------------------------------------------------------ stage -- */
 
 .stage {
-  grid-area: stage;
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  min-height: 0;
+  /* Space below the platform; src/game/stage.js reads it as padding. */
+  --floor: 5vh;
+
+  position: fixed;
+  inset: 0;
+  padding-bottom: max(var(--floor), env(safe-area-inset-bottom));
   /* Dragging steers the piece; the page must not scroll or select text. */
   touch-action: none;
   user-select: none;
@@ -131,142 +104,27 @@ button {
   -webkit-touch-callout: none;
 }
 
-/* Sized in px by src/game/stage.js to the largest box with the world's aspect ratio. */
-.stage__frame {
-  position: relative;
-  container-type: size;
-  background: var(--color-field);
-  box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.35);
-}
-
-.stage__canvas,
-.stage__tracker {
-  display: block;
+.stage__canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
 }
 
+/*
+ * The dots of the recognised hand. The middle 70 % of the camera picture cover
+ * the lane (VISION.edgeMargin), so at this width the hand is always exactly
+ * below the piece it moves.
+ */
 .stage__tracker {
   position: absolute;
-  inset: 0;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--lane) / 0.7);
+  aspect-ratio: 4 / 3;
+  transform: translate(-50%, -50%);
   pointer-events: none;
-  opacity: 0.8;
-}
-
-/* Start button and result, on top of the playfield between two rounds. */
-.menu {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: var(--space-4);
-  padding: 6%;
-  text-align: center;
-  transition:
-    opacity var(--fade),
-    visibility var(--fade);
-}
-
-[data-state="playing"] .menu,
-[data-state="collapsing"] .menu__start {
-  opacity: 0;
-  visibility: hidden;
-}
-
-.menu__result {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-3);
-  background: var(--color-overlay);
-}
-
-.menu__label {
-  color: var(--color-text-muted);
-}
-
-.menu__value {
-  font-size: clamp(2.5rem, 18cqw, 6rem);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-
-.menu__record {
-  color: var(--color-accent);
-  font-weight: 700;
-}
-
-.menu__start {
-  display: grid;
-  justify-items: center;
-  gap: var(--space-3);
-}
-
-.menu__status {
-  max-width: 30ch;
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-2);
-  background: var(--color-overlay);
-  font-size: max(0.8125rem, 3.4cqw);
-  line-height: 1.4;
-}
-
-.button {
-  min-height: 2.75rem;
-  padding: var(--space-2) var(--space-4);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-2);
-  background: var(--color-overlay);
-  font-size: var(--font-size-md);
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.button--primary {
-  min-height: 3rem;
-  padding-inline: calc(var(--space-4) * 2);
-  border-color: transparent;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-  font-size: 1.125rem;
-  font-weight: 700;
-}
-
-/* With the camera running a raised hand starts the round (a tap still works). */
-[data-camera="running"] [data-start],
-[data-camera="running"] .button--camera,
-[data-camera="loading"] .button--camera,
-[data-camera="unsupported"] .button--camera {
-  display: none;
-}
-
-/* Font sizes scale with the playfield (cqw = 1% of its width). */
-.score {
-  position: absolute;
-  top: 3%;
-  right: 3%;
-  display: grid;
-  justify-items: end;
-  gap: 0.2em;
-  font-size: 1rem;
-  font-size: max(0.625rem, 3.6cqw);
-  line-height: 1.1;
-  pointer-events: none;
-}
-
-.score__value {
-  font-size: 1.45em;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.score__best {
-  color: var(--color-text-muted);
-  font-size: 0.85em;
+  opacity: 0.45;
 }
 
 .easter-egg {
@@ -274,132 +132,295 @@ button {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
-/* ------------------------------------------------------------------ hints -- */
+/* -------------------------------------------------------------------- bar -- */
 
-.hints {
-  grid-area: hints;
+.bar {
+  position: fixed;
+  z-index: var(--layer-bar);
+  inset: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding:
+    max(var(--edge), env(safe-area-inset-top))
+    max(var(--edge), env(safe-area-inset-right))
+    0
+    max(var(--edge), env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+.bar__logo {
+  width: clamp(6.5rem, 17vmin, 11rem);
+  height: auto;
+}
+
+.scores {
+  display: flex;
+  gap: clamp(1rem, 4vmin, 2.5rem);
+  margin: 0;
+  font-size: var(--font-size-score);
+  line-height: 1.15;
+  text-align: right;
+}
+
+.scores dt {
+  font-weight: 300;
+}
+
+.scores dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-state="attract"] .scores__item--height {
+  display: none;
+}
+
+/* ------------------------------------------------------------------- menu -- */
+
+.menu {
+  position: absolute;
+  z-index: var(--layer-menu);
+  inset: 0;
   display: grid;
-  gap: calc(var(--gutter) * 0.75);
-  align-content: start;
+  place-items: center;
+  padding: calc(var(--edge) + 3.5rem) var(--edge) var(--edge);
+  text-align: center;
   transition:
     opacity var(--fade),
     visibility var(--fade);
 }
 
-[data-hints="hidden"] .hints {
+[data-state="playing"] .menu,
+[data-state="collapsing"] .menu {
   opacity: 0;
   visibility: hidden;
 }
 
-.hints__title {
+.menu__content {
+  display: grid;
+  justify-items: center;
+  gap: clamp(1rem, 4vh, 2.5rem);
+}
+
+.title {
+  display: grid;
+  justify-items: center;
+  gap: clamp(0.75rem, 3vh, 2rem);
+}
+
+.title__text {
   margin: 0;
-  font-size: clamp(1.125rem, 4.5vw, 1.5rem);
+  font-size: var(--font-size-title);
   font-weight: 700;
-  line-height: 1.15;
+  line-height: var(--line-height-tight);
+  letter-spacing: -0.035em;
 }
 
-.hints__title span {
-  display: block;
+[data-screen="result"] .title,
+[data-screen="result"] .help,
+[data-screen="title"] .result {
+  display: none;
 }
 
-.hints__list {
+.result {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: calc(var(--gutter) * 0.75);
+  gap: var(--space-4);
   margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
-.hint {
-  display: grid;
-  gap: 0.4rem;
+.result__value {
+  font-size: var(--font-size-result);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 0.85;
+  letter-spacing: -0.05em;
 }
 
-.hint__image {
-  width: 100%;
-  max-width: 12.5rem;
+.result__note {
+  font-size: var(--font-size-lg);
+}
+
+/* What moves what: block on top, below it the hand, the finger or the key. */
+.demo {
+  display: flex;
+  justify-content: center;
+  gap: clamp(0rem, 2vmin, 1.5rem);
+}
+
+.demo__recording {
+  width: min(42vmin, 44vh, 34rem);
   height: auto;
-  /* The recordings show a right hand; mirrored they match the mirrored camera. */
+  object-fit: contain;
+  /* The recordings show a right hand; mirrored they match the camera. */
   transform: scaleX(-1);
 }
 
-.hint__label,
-.hints__keyboard {
-  color: var(--color-text-muted);
-  font-size: 0.8125rem;
-  line-height: 1.35;
+.demo__figure {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  width: clamp(8rem, 26vmin, 20rem);
 }
 
-.hints__keyboard,
-.hints__touch,
-.hints__hand {
+.demo__block {
+  width: clamp(5rem, 15vmin, 12rem);
+  fill: currentColor;
+}
+
+.demo__block--move,
+.demo__finger--move {
+  animation: demo-move 3.6s ease-in-out infinite;
+}
+
+.demo__block--turn {
+  /* Centre of the middle cell, around which the piece turns. */
+  transform-origin: 50% 50%;
+  animation: demo-turn 3.6s ease-in-out infinite;
+}
+
+.demo__finger {
   display: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0.1875rem solid currentColor;
+  border-radius: 50%;
+}
+
+.demo__finger--tap {
+  animation: demo-tap 1.8s ease-out infinite;
+}
+
+.demo__keys {
+  display: flex;
+  gap: var(--space-2);
+  font-size: var(--font-size-lg);
+}
+
+@keyframes demo-move {
+  0%, 100% { translate: -1.25rem 0; }
+  50% { translate: 1.25rem 0; }
+}
+
+@keyframes demo-turn {
+  0%, 35% { rotate: 0deg; }
+  50%, 85% { rotate: -90deg; }
+  100% { rotate: -180deg; }
+}
+
+@keyframes demo-tap {
+  0%, 60% { scale: 1; background: transparent; }
+  75% { scale: 0.8; background: currentColor; }
+  100% { scale: 1; background: transparent; }
+}
+
+.start {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+}
+
+.start__button {
+  min-height: 3.5rem;
+  padding: var(--space-3) var(--space-8);
+  border: 0;
+  background: var(--color-white);
+  color: var(--color-black);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.start__camera {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  font-size: var(--font-size-md);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.start__status {
+  max-width: 36ch;
   margin: 0;
+  color: var(--text-muted);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-body);
 }
 
-.hints__touch,
-.hints__hand {
-  color: var(--color-text-muted);
+/* With the camera running, the raised hand is the start button. */
+[data-camera="running"] .start__status {
+  color: var(--text-main);
+  font-size: clamp(1.25rem, 3vmin, 2rem);
+}
+
+[data-camera="running"] .start__button,
+[data-camera="running"] .start__camera,
+[data-camera="loading"] .start__camera,
+[data-camera="unsupported"] .start__camera {
+  display: none;
+}
+
+.help {
+  max-width: min(44ch, 78vw);
+  margin: 0;
+  color: var(--text-muted);
   font-size: var(--font-size-sm);
-  line-height: 1.4;
+  line-height: 1.7;
+  text-wrap: balance;
 }
 
-kbd {
-  display: inline-block;
-  min-width: 1.6em;
-  padding: 0.05em 0.35em;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: 0.3em;
-  font-family: inherit;
-  font-size: 0.9em;
-  text-align: center;
+/* Hand, finger or keys: only the instructions for what is actually in use. */
+.demo--manual,
+.help--touch,
+.help--keys {
+  display: none;
 }
 
-@media (min-width: 48rem) and (min-aspect-ratio: 4 / 5) {
-  /* Same composition as the original poster: gestures above, title at the bottom. */
-  .hints {
-    align-content: end;
-    padding-bottom: 4vh;
-  }
-
-  .hints__title {
-    order: 1;
-    font-size: clamp(1.25rem, 2vw, 1.75rem);
-  }
-
-  .hints__list {
-    grid-template-columns: minmax(0, 12.5rem);
-  }
+:is([data-camera="denied"], [data-camera="unsupported"], [data-camera="failed"]) :is(.demo--hand, .help--hand) {
+  display: none;
 }
 
-/* The keyboard hint only makes sense where there probably is a keyboard. */
-@media (min-width: 48rem) and (min-aspect-ratio: 4 / 5) and (hover: hover) and (pointer: fine) {
-  .hints__keyboard {
+:is([data-camera="denied"], [data-camera="unsupported"], [data-camera="failed"]) .demo--manual {
+  display: flex;
+}
+
+[data-screen="title"]:is([data-camera="denied"], [data-camera="unsupported"], [data-camera="failed"]) .help--keys {
+  display: block;
+}
+
+@media (pointer: coarse) {
+  .demo__finger {
     display: block;
   }
-}
 
-/* Small upright windows: the playfield needs the height more. */
-@media (max-width: 47.99rem) and (max-height: 50rem) {
-  .hint__image {
-    max-width: 7rem;
-  }
-}
-
-/* Little height: no room for the recordings. */
-@media (orientation: landscape) and (max-height: 30rem) {
-  .hints__list,
-  .hints__keyboard {
+  .demo__keys,
+  .help__keys,
+  .app .help--keys {
     display: none;
   }
 
-  .hints {
-    align-content: end;
-    padding-bottom: 0;
+  [data-screen="title"] .help--touch {
+    display: block;
+  }
+
+  .app[data-camera="idle"] :is(.demo--hand, .help--hand) {
+    display: none;
+  }
+
+  [data-camera="idle"] .demo--manual {
+    display: flex;
+  }
+
+  :is([data-camera="loading"], [data-camera="running"]) .help--touch {
+    display: none;
   }
 }
 
@@ -407,75 +428,40 @@ kbd {
 
 /* On-screen buttons, only on touch devices and only during a round. */
 .controls {
+  position: fixed;
+  z-index: var(--layer-bar);
+  inset: auto 0 0;
   display: none;
+  justify-content: space-between;
+  padding:
+    0
+    max(var(--edge), env(safe-area-inset-right))
+    max(var(--edge), env(safe-area-inset-bottom))
+    max(var(--edge), env(safe-area-inset-left));
+  pointer-events: none;
 }
 
 @media (pointer: coarse) {
-  .hints__list {
-    display: none;
-  }
-
-  .hints__touch {
-    display: block;
-  }
-
-  [data-camera="running"] .hints__touch {
-    display: none;
-  }
-
-  [data-camera="running"] .hints__hand {
-    display: block;
-  }
-
-  .hints {
-    min-height: var(--control-size);
-  }
-
-  /* The buttons take over this cell at once. */
-  [data-state="playing"] .hints {
-    opacity: 0;
-    visibility: hidden;
-    transition: none;
-  }
-
-  .controls {
-    grid-area: hints;
-    align-self: center;
-    display: flex;
-    justify-content: space-between;
-    visibility: hidden;
-  }
-
   [data-state="playing"] .controls {
-    visibility: visible;
+    display: flex;
   }
 
-  .controls__side {
-    display: flex;
-    gap: var(--space-3);
+  /* The platform stands above the buttons. */
+  .stage {
+    --floor: calc(var(--control-size) + 2 * var(--edge) + env(safe-area-inset-bottom));
   }
 }
 
-@media (pointer: coarse) and (min-width: 48rem) and (min-aspect-ratio: 4 / 5), (pointer: coarse) and (orientation: landscape) and (max-height: 30rem) {
-  /* One pair per thumb, left and right of the playfield. */
-  .controls {
-    display: contents;
+@media (pointer: coarse) and (min-aspect-ratio: 1 / 1) {
+  /* Buttons left and right of the lane, nothing to stand above. */
+  .stage {
+    --floor: 5vh;
   }
+}
 
-  .controls__side {
-    grid-row: 2;
-    align-self: end;
-    flex-wrap: wrap;
-  }
-
-  .controls__side--move {
-    grid-column: 1;
-  }
-
-  .controls__side--act {
-    grid-column: 3;
-    justify-content: flex-end;
-  }
+.controls__side {
+  display: flex;
+  gap: var(--space-3);
 }
 
 .control {
@@ -484,9 +470,9 @@ kbd {
   width: var(--control-size);
   height: var(--control-size);
   padding: 0;
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-3);
-  background: var(--color-control);
+  border: 0;
+  background: var(--surface-control);
+  pointer-events: auto;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -495,7 +481,7 @@ kbd {
 }
 
 .control:active {
-  background: var(--color-control-active);
+  background: var(--surface-control-active);
 }
 
 .icon {
@@ -504,8 +490,7 @@ kbd {
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke-linecap: square;
 }
 
 .icon-sprite {
@@ -514,7 +499,37 @@ kbd {
   height: 0;
 }
 
-/* ------------------------------------------------------------------ misc -- */
+/* Phone held sideways: demo and title side by side, no long instructions. */
+@media (orientation: landscape) and (max-height: 30rem) {
+  .menu {
+    padding-top: calc(var(--edge) + 2rem);
+  }
+
+  .title {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: var(--space-6);
+    text-align: left;
+  }
+
+  .demo__figure {
+    width: 6.5rem;
+  }
+
+  .demo__recording {
+    width: 10rem;
+  }
+
+  .app .help {
+    display: none;
+  }
+
+  .result__value {
+    font-size: 6rem;
+  }
+}
+
+/* ------------------------------------------------------------------- misc -- */
 
 /* Visually hidden, but kept rendered: a display:none video may stop decoding. */
 .camera {
@@ -529,14 +544,18 @@ kbd {
   position: fixed;
   inset: auto 0 0 0;
   margin: 0;
-  padding: 1rem;
-  background: var(--color-overlay);
+  padding: var(--space-4);
+  background: var(--surface-bg);
   text-align: center;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hints,
   .menu {
     transition: none;
+  }
+
+  .demo__block,
+  .demo__finger {
+    animation: none;
   }
 }

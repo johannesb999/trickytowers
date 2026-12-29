@@ -1,107 +1,197 @@
-import Matter from "matter-js";
-
-import { PALETTE, PLATFORM, WORLD } from "../config.js";
-
-const { Render } = Matter;
+import { CELL, PALETTE, PLATFORM, WORLD } from "../config.js";
 
 /** Sharper than this is not visible, but costs phones a lot of fill rate. */
 const MAX_PIXEL_RATIO = 2;
 
-const WORLD_ASPECT = WORLD.width / WORLD.height;
-
 /**
- * Wraps the Matter renderer and keeps it fitted to the available space.
+ * Draws the game across the whole window.
  *
- * The world itself always stays `WORLD.width` x `WORLD.height` logical pixels
- * wide, so the physics never depends on the window size. Only the resolution of
- * the canvas and its CSS box change: the frame is sized to the largest box with
- * the world's aspect ratio that fits into `container`, and the canvas backing
- * store is scaled by the device pixel ratio on top, which keeps the picture
- * sharp on high-density displays.
+ * The physics always use the same units. This decides which part of that world
+ * is visible: the lane the pieces fall in is centred, the platform stands on
+ * `--floor` (CSS, room for the touch buttons), and whatever the window has
+ * left over becomes empty space around it. So there is no visible playfield
+ * format, on any screen.
  */
-export function createStage({ engine, container, frame }) {
-  const render = Render.create({
-    element: frame,
-    engine,
-    options: {
-      width: WORLD.width,
-      height: WORLD.height,
-      wireframes: false,
-      background: PALETTE.background,
-    },
-  });
+export class Stage {
+  #canvas;
+  #context;
+  #container;
+  #bar;
+  #barHeight = 0;
+  #images = new Map();
+  #pixelRatio = 1;
+  /** CSS pixels per world unit. */
+  #scale = 1;
+  #view = { left: 0, top: 0, right: WORLD.width, bottom: WORLD.minHeight };
 
-  render.canvas.classList.add("stage__canvas");
+  /**
+   * @param {HTMLElement} container element that fills the window
+   * @param {HTMLElement} bar logo and scores along the upper edge
+   * @param {(view: Stage["view"]) => void} onViewChange
+   */
+  constructor(container, bar, onViewChange) {
+    this.#bar = bar;
+    this.#container = container;
+    this.#canvas = container.querySelector("canvas");
+    this.#context = this.#canvas.getContext("2d");
 
-  let displayWidth = 0;
-  let displayHeight = 0;
-
-  function fit() {
-    const available = {
-      width: container.clientWidth,
-      height: container.clientHeight,
+    const fit = () => {
+      this.#fit();
+      onViewChange(this.#view);
     };
-    if (available.width === 0 || available.height === 0) return;
-
-    const fitToWidth = available.width / available.height < WORLD_ASPECT;
-    const width = fitToWidth ? available.width : available.height * WORLD_ASPECT;
-    const height = fitToWidth ? available.width / WORLD_ASPECT : available.height;
-
-    if (
-      Math.abs(width - displayWidth) < 0.5 &&
-      Math.abs(height - displayHeight) < 0.5
-    ) {
-      return;
-    }
-    displayWidth = width;
-    displayHeight = height;
-
-    frame.style.width = `${width}px`;
-    frame.style.height = `${height}px`;
-
-    // Matter maps world pixels to canvas pixels through `pixelRatio`, so this
-    // is both the fit scale and the device pixel ratio in one number.
-    Render.setPixelRatio(
-      render,
-      (width / WORLD.width) * Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO)
-    );
-    // setPixelRatio writes the unscaled world size onto the canvas as inline
-    // styles; the canvas has to fill the frame instead.
-    render.canvas.style.width = "100%";
-    render.canvas.style.height = "100%";
+    new ResizeObserver(fit).observe(container);
+    fit();
   }
 
-  const observer = new ResizeObserver(fit);
-  observer.observe(container);
-  fit();
+  /** Visible part of the world, in world units. */
+  get view() {
+    return this.#view;
+  }
 
-  return {
-    render,
-    /**
-     * @param {number} now
-     * @param {Matter.Body | null} fallingPiece gets a faint guide to the ground
-     */
-    draw(now, fallingPiece) {
-      Render.world(render, now);
-      if (fallingPiece) drawGuide(render, fallingPiece);
-    },
-    destroy() {
-      observer.disconnect();
-      Render.stop(render);
-      render.canvas.remove();
-    },
-  };
-}
+  /** Width of the lane the player steers in, in CSS pixels. */
+  get laneWidth() {
+    return WORLD.width * this.#scale;
+  }
 
-/** Shows where the piece would come down, which is hard to judge in mid-air. */
-function drawGuide({ context, options }, { bounds }) {
-  const top = Math.max(bounds.max.y, 0);
-  const height = PLATFORM.y - PLATFORM.height / 2 - top;
-  if (height <= 0) return;
+  /** World x position of a point in the window. */
+  toWorldX(clientX) {
+    return this.#view.left + clientX / this.#scale;
+  }
 
-  context.save();
-  context.setTransform(options.pixelRatio, 0, 0, options.pixelRatio, 0, 0);
-  context.fillStyle = PALETTE.guide;
-  context.fillRect(bounds.min.x, top, bounds.max.x - bounds.min.x, height);
-  context.restore();
+  #fit() {
+    const width = this.#container.clientWidth;
+    const height = this.#container.clientHeight;
+    if (width === 0 || height === 0) return;
+
+    this.#barHeight = this.#bar.offsetHeight;
+    const floor = parseFloat(getComputedStyle(this.#container).paddingBottom);
+    this.#scale = Math.min(
+      width / WORLD.width,
+      (height - floor) / WORLD.minHeight
+    );
+
+    const viewWidth = width / this.#scale;
+    const bottom =
+      PLATFORM.y + PLATFORM.height / 2 + floor / this.#scale;
+    const left = (WORLD.width - viewWidth) / 2;
+    this.#view = {
+      left,
+      right: left + viewWidth,
+      top: bottom - height / this.#scale,
+      bottom,
+    };
+
+    this.#pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+    this.#canvas.width = Math.round(width * this.#pixelRatio);
+    this.#canvas.height = Math.round(height * this.#pixelRatio);
+    this.#container.style.setProperty("--lane", `${this.laneWidth}px`);
+  }
+
+  /**
+   * @param {import("./game.js").Game} game
+   * @param {import("./decor.js").Decor} decor
+   */
+  draw(game, decor) {
+    const context = this.#context;
+    const zoom = this.#scale * this.#pixelRatio;
+
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, this.#canvas.width, this.#canvas.height);
+    context.setTransform(
+      zoom, 0, 0, zoom, -this.#view.left * zoom, -this.#view.top * zoom
+    );
+
+    this.#drawDecor(decor);
+
+    if (game.recordLineY !== null) this.#drawRecordLine(game);
+    if (game.fallingPiece) this.#drawGuide(game.fallingPiece);
+    for (const body of game.bodies) this.#drawBody(body);
+  }
+
+  /** The squares fade in below the logo and the record, to keep both readable. */
+  #drawDecor({ squares }) {
+    const context = this.#context;
+    const fadeStart = this.#view.top + this.#barHeight / this.#scale + CELL / 2;
+    for (const { x, y, color } of squares) {
+      context.globalAlpha = Math.min(Math.max((y - fadeStart) / CELL, 0), 1);
+      context.fillStyle = color;
+      context.fillRect(x - CELL / 2, y - CELL / 2, CELL, CELL);
+    }
+    context.globalAlpha = 1;
+  }
+
+  /** The height to beat, drawn where the tower has to reach it. */
+  #drawRecordLine({ recordLineY, best }) {
+    const context = this.#context;
+    context.save();
+    context.strokeStyle = PALETTE.record;
+    context.fillStyle = PALETTE.record;
+    context.lineWidth = 1;
+    context.setLineDash([6, 6]);
+    context.beginPath();
+    context.moveTo(WORLD.width / 2 - PLATFORM.width / 2, recordLineY);
+    context.lineTo(WORLD.width / 2 + PLATFORM.width / 2, recordLineY);
+    context.stroke();
+    context.font = "500 11px Inter, sans-serif";
+    context.textBaseline = "middle";
+    context.fillText(
+      `Rekord ${best} m`,
+      WORLD.width / 2 + PLATFORM.width / 2 + 8,
+      recordLineY
+    );
+    context.restore();
+  }
+
+  /** Shows where the piece would come down, which is hard to judge in mid-air. */
+  #drawGuide({ bounds }) {
+    const top = bounds.max.y;
+    const height = PLATFORM.y - PLATFORM.height / 2 - top;
+    if (height <= 0) return;
+    this.#context.fillStyle = PALETTE.guide;
+    this.#context.fillRect(
+      bounds.min.x, top, bounds.max.x - bounds.min.x, height
+    );
+  }
+
+  #drawBody(body) {
+    // The first part of a compound body is its hull, not something to draw.
+    const parts = body.parts.length > 1 ? body.parts.slice(1) : body.parts;
+    for (const part of parts) {
+      if (part.render.sprite?.texture) this.#drawSprite(part);
+      else this.#drawShape(part);
+    }
+  }
+
+  #drawShape({ vertices, render }) {
+    const context = this.#context;
+    context.beginPath();
+    for (const { x, y } of vertices) context.lineTo(x, y);
+    context.closePath();
+    context.fillStyle = render.fillStyle;
+    context.fill();
+    if (render.lineWidth) {
+      context.lineWidth = render.lineWidth;
+      context.strokeStyle = render.strokeStyle;
+      context.stroke();
+    }
+  }
+
+  #drawSprite({ position, angle, render: { sprite } }) {
+    const context = this.#context;
+    let image = this.#images.get(sprite.texture);
+    if (!image) {
+      image = new Image();
+      image.src = sprite.texture;
+      this.#images.set(sprite.texture, image);
+    }
+
+    context.save();
+    context.translate(position.x, position.y);
+    context.rotate(angle);
+    if (image.complete && image.naturalWidth > 0) {
+      const { width, height } = sprite;
+      context.drawImage(image, -width / 2, -height / 2, width, height);
+    }
+    context.restore();
+  }
 }

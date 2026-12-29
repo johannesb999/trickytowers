@@ -1,5 +1,6 @@
 import { Game, GameState, createEngine } from "./game/game.js";
-import { createStage } from "./game/stage.js";
+import { Decor } from "./game/decor.js";
+import { Stage } from "./game/stage.js";
 import { mergeControls } from "./input/controls.js";
 import { GestureInput } from "./input/gesture-input.js";
 import { ManualInput } from "./input/manual-input.js";
@@ -11,26 +12,32 @@ const MAX_FRAME_DELTA_MS = 100;
 
 const app = document.querySelector("[data-app]");
 const stageElement = app.querySelector("[data-stage]");
-const frameElement = app.querySelector("[data-stage-frame]");
+const titleElement = app.querySelector("[data-menu-content]");
 
 const engine = createEngine();
 const game = new Game(engine, { best: loadBest() });
-const stage = createStage({
-  engine,
-  container: stageElement,
-  frame: frameElement,
+const decor = new Decor({
+  still: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+});
+const stage = new Stage(stageElement, app.querySelector("[data-bar]"), (view) => {
+  game.setView(view);
+  decor.reset();
 });
 const hud = new Hud(app);
 
 const manual = new ManualInput({
   surface: stageElement,
-  field: frameElement,
+  laneWidth: () => stage.laneWidth,
   buttons: app.querySelectorAll("[data-action]"),
 });
 const gestures = new GestureInput({
   video: app.querySelector("[data-video]"),
   overlay: app.querySelector("[data-tracker]"),
-  onStatusChange: (status) => hud.setCameraStatus(status),
+  onStatusChange: (status) => {
+    hud.setCameraStatus(status);
+    // Other instructions need other room.
+    decor.reset();
+  },
 });
 
 app
@@ -44,6 +51,16 @@ app
 // recognition costs several megabytes and a permission prompt. Everywhere else
 // (above all in the shop window installation) it starts by itself.
 if (!window.matchMedia("(pointer: coarse)").matches) gestures.start();
+
+/** Room the text needs, so no square ever falls behind it. */
+function textRange() {
+  const { left, right } = titleElement.getBoundingClientRect();
+  const margin = 24;
+  return {
+    left: stage.toWorldX(left - margin),
+    right: stage.toWorldX(right + margin),
+  };
+}
 
 let previousFrame = performance.now();
 // Game time stands still while the tab is in the background, so nobody loses a
@@ -66,8 +83,17 @@ function frame(now) {
     manual.center();
   }
 
-  stage.draw(clock, game.fallingPiece);
+  const screenBefore = app.dataset.screen;
   hud.update(game, controls, clock);
+  // The title is wider than the result, so the squares have to make room.
+  if (app.dataset.screen !== screenBefore) decor.reset();
+  decor.update({
+    delta,
+    active: game.state === GameState.ATTRACT,
+    view: stage.view,
+    keepClear: textRange,
+  });
+  stage.draw(game, decor);
 
   if (game.best !== savedBest) {
     savedBest = game.best;

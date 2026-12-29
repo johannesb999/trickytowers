@@ -32,7 +32,6 @@ export class GestureInput {
   #overlayCtx;
   /** The MediaPipe module, only loaded once the camera is actually wanted. */
   #mediapipe = null;
-  #drawingUtils = null;
   #recognizer = null;
   #stream = null;
   #onStatusChange;
@@ -92,6 +91,8 @@ export class GestureInput {
       });
       this.#video.srcObject = this.#stream;
       await this.#video.play();
+      // The preview is as wide as the CSS makes it and keeps the camera's shape.
+      this.#overlay.style.aspectRatio = `${this.#video.videoWidth} / ${this.#video.videoHeight}`;
       this.#setStatus(CameraStatus.RUNNING);
     } catch (error) {
       const denied =
@@ -196,23 +197,16 @@ export class GestureInput {
       canvas.width = width;
       canvas.height = height;
     }
-    this.#drawingUtils ??= new this.#mediapipe.DrawingUtils(this.#overlayCtx);
 
     const ctx = this.#overlayCtx;
-    ctx.save();
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.scale(-1, 1);
-    ctx.translate(-canvas.width, 0);
-
-    for (const landmarks of result.landmarks ?? []) {
-      this.#drawingUtils.drawLandmarks(landmarks, {
-        color: "#E0ECF8",
-        lineWidth: 1,
-        radius: canvas.width * 0.012,
-      });
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = "#fff";
+    for (const { x, y } of result.landmarks?.[0] ?? []) {
+      ctx.beginPath();
+      // Mirrored, so the dots move with the hand like in a mirror.
+      ctx.arc((1 - x) * width, y * height, width * 0.006, 0, 2 * Math.PI);
+      ctx.fill();
     }
-
-    ctx.restore();
   }
 
   #setStatus(status, error) {

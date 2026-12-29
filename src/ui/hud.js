@@ -3,14 +3,12 @@ import { CameraStatus } from "../input/gesture-input.js";
 import { GameState } from "../game/game.js";
 
 const CAMERA_MESSAGES = {
-  [CameraStatus.LOADING]: "Kamera und Handerkennung werden geladen …",
-  [CameraStatus.RUNNING]: "Zeig deine Hand, um zu starten.",
+  [CameraStatus.LOADING]: "Die Kamera wird vorbereitet …",
+  [CameraStatus.RUNNING]: "Zeig deine Hand, um zu starten",
   [CameraStatus.DENIED]:
-    "Kein Kamerazugriff. Du kannst ohne Kamera spielen oder sie in den Browser-Einstellungen erlauben.",
-  [CameraStatus.UNSUPPORTED]:
-    "Hier ist keine Kamera verfügbar. Du kannst ohne sie spielen.",
-  [CameraStatus.FAILED]:
-    "Die Handerkennung ließ sich nicht starten. Du kannst ohne Kamera spielen.",
+    "Kein Kamerazugriff. Für Handgesten erlaube die Kamera im Browser.",
+  [CameraStatus.UNSUPPORTED]: "Hier ist keine Kamera verfügbar.",
+  [CameraStatus.FAILED]: "Die Handerkennung ließ sich nicht starten.",
 };
 
 /**
@@ -40,18 +38,21 @@ export class Hud {
    * @param {number} now
    */
   update(game, controls, now) {
-    // The hints stay up for a moment into the round so the first piece can be
-    // placed while still looking at them.
-    const hintsVisible =
-      game.state !== GameState.PLAYING ||
-      now - game.stateSince < UI.hintsHideDelayMs;
+    // Between two rounds the last result shows first, then the title again.
+    const { lastResult } = game;
+    const screen =
+      lastResult?.score > 0 && now - game.stateSince < UI.resultMs
+        ? "result"
+        : "title";
 
     this.#set("state", game.state, (value) => {
       this.#root.dataset.state = value;
     });
-    this.#set("hints", hintsVisible, (value) => {
-      this.#root.dataset.hints = value ? "visible" : "hidden";
-    });
+    if (game.state === GameState.ATTRACT) {
+      this.#set("screen", screen, (value) => {
+        this.#root.dataset.screen = value;
+      });
+    }
     this.#set("score", game.score, (value) => {
       this.#elements.score.textContent = String(value);
     });
@@ -59,11 +60,12 @@ export class Hud {
       this.#elements["best-value"].textContent = String(value);
       this.#elements.best.hidden = value === 0;
     });
-    this.#set("result", game.lastResult, (result) => {
-      this.#elements.result.hidden = !result || result.score === 0;
+    this.#set("result", lastResult, (result) => {
       if (!result) return;
       this.#elements["result-value"].textContent = String(result.score);
-      this.#elements["result-record"].hidden = !result.isRecord;
+      this.#elements["result-note"].textContent = result.isRecord
+        ? "Neuer Rekord"
+        : `Dein Rekord: ${game.best} m`;
       this.#elements["start-label"].textContent = "Noch einmal";
     });
 

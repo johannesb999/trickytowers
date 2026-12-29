@@ -61,14 +61,27 @@ export class Game {
 
   #score = 0;
   #best = 0;
+  /** Result of the round that just ended, null before the first one. */
+  #lastResult = null;
 
   #rotateWasDown = false;
+  /** Where the player wants the piece, applied step by step in the physics. */
+  #targetX = WORLD.width / 2;
+  #dropping = false;
+  /** False until "drop" was let go once since the current piece appeared. */
+  #dropArmed = false;
+  #idleTimeoutMs = RULES.idleTimeoutMs.manual;
   #lastPointerX = 0.5;
   #lastActivityAt = 0;
   #nextDecorBurstAt = 0;
 
-  constructor(engine) {
+  /**
+   * @param {Matter.Engine} engine
+   * @param {{ best?: number }} [options] best tower of earlier visits
+   */
+  constructor(engine, { best = 0 } = {}) {
     this.#engine = engine;
+    this.#best = best;
 
     this.#ground = Bodies.rectangle(
       WORLD.width / 2,
@@ -100,6 +113,16 @@ export class Game {
     return this.#best;
   }
 
+  /** @returns {{ score: number, isRecord: boolean } | null} */
+  get lastResult() {
+    return this.#lastResult;
+  }
+
+  /** The piece being steered, or null once it has touched down. */
+  get fallingPiece() {
+    return this.#current && !this.#current.hasSettled ? this.#current : null;
+  }
+
   /**
    * @param {import("../input/controls.js").Controls} controls
    * @param {number} now   timestamp of this frame, in ms
@@ -113,15 +136,15 @@ export class Game {
 
     switch (this.#state) {
       case GameState.ATTRACT:
-        if (controls.present) this.#startRound();
+        if (controls.present) this.#startRound(controls);
         else this.#spawnDecor(now);
         break;
 
       case GameState.PLAYING:
-        this.#steer(controls, delta);
+        this.#steer(controls);
         this.#releaseSettledPiece();
         this.#score = this.#towerHeight();
-        if (now - this.#lastActivityAt > RULES.idleTimeoutMs) this.#endRound();
+        if (now - this.#lastActivityAt > this.#idleTimeoutMs) this.#endRound();
         break;
 
       case GameState.COLLAPSING:
@@ -140,6 +163,7 @@ export class Game {
     );
 
     while (this.#accumulatorMs >= PHYSICS.stepMs) {
+      this.#moveFallingPiece();
       Engine.update(this.#engine, PHYSICS.stepMs);
       this.#accumulatorMs -= PHYSICS.stepMs;
     }
@@ -157,10 +181,11 @@ export class Game {
     if (moved || controls.present || controls.rotate || controls.drop) {
       this.#lastPointerX = controls.pointerX;
       this.#lastActivityAt = now;
+      this.#idleTimeoutMs = RULES.idleTimeoutMs[controls.source];
     }
   }
 
-  #startRound() {
+  #startRound(controls) {
     this.#clearField();
 
     this.#platform = Bodies.rectangle(
@@ -173,7 +198,8 @@ export class Game {
     Composite.add(this.#engine.world, this.#platform);
 
     this.#score = 0;
-    this.#rotateWasDown = false;
+    // The input that started the round must not turn the first piece as well.
+    this.#rotateWasDown = controls.rotate;
     this.#lastActivityAt = this.#now;
     this.#setState(GameState.PLAYING);
     this.#spawnPiece();
@@ -182,6 +208,11 @@ export class Game {
   #endRound() {
     if (this.#state !== GameState.PLAYING) return;
 
+    this.#score = this.#towerHeight();
+    this.#lastResult = {
+      score: this.#score,
+      isRecord: this.#score > this.#best,
+    };
     this.#best = Math.max(this.#best, this.#score);
     this.#current = null;
 
@@ -223,24 +254,42 @@ export class Game {
     Composite.add(this.#engine.world, block);
     this.#blocks.add(block);
     this.#current = block;
+    this.#targetX = block.position.x;
+    this.#dropping = false;
+    this.#dropArmed = false;
   }
 
-  #steer(controls, delta) {
-    const block = this.#current;
-    if (!block || !block.isControllable) return;
+  #steer(controls) {
+    // Holding "drop" must not send the next piece down as well.
+    if (!controls.drop) this.#dropArmed = true;
+    this.#dropping = controls.drop && this.#dropArmed;
+    this.#targetX = Math.min(Math.max(controls.pointerX, 0), 1) * WORLD.width;
 
-    const x = Math.min(Math.max(controls.pointerX, 0), 1) * WORLD.width;
-    const y = controls.drop
-      ? block.position.y + (RULES.dropSpeed * delta) / 1000
-      : block.position.y;
-
-    Body.setPosition(block, { x, y });
-
-    const canRotate = block.shape !== "special";
+    const block = this.fallingPiece;
+    const canRotate = block && block.shape !== "special";
     if (controls.rotate && !this.#rotateWasDown && canRotate) {
       Body.rotate(block, RULES.rotationStep);
     }
     this.#rotateWasDown = controls.rotate;
+  }
+
+  /**
+   * Moves the piece a little in every physics step instead of once per frame.
+   * In one big jump it would skip over the tower without ever touching it.
+   * Once it has touched something, only the physics move it.
+   */
+  #moveFallingPiece() {
+    const block = this.fallingPiece;
+    if (!block || this.#state !== GameState.PLAYING) return;
+
+    const seconds = PHYSICS.stepMs / 1000;
+    const reach = RULES.steerSpeed * seconds;
+    const distance = this.#targetX - block.position.x;
+
+    Body.setPosition(block, {
+      x: block.position.x + Math.min(Math.max(distance, -reach), reach),
+      y: block.position.y + (this.#dropping ? RULES.dropSpeed * seconds : 0),
+    });
   }
 
   /** Hands control to the next piece once the current one has come to rest. */
@@ -249,7 +298,6 @@ export class Game {
     if (!block?.settledAt) return;
     if (this.#now - block.settledAt < RULES.settleDelayMs) return;
 
-    block.isControllable = false;
     this.#current = null;
     this.#spawnPiece();
   }

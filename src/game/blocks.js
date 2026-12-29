@@ -140,7 +140,6 @@ export function createBlock(name, position) {
   Body.setPosition(block, position);
 
   block.shape = name;
-  block.isControllable = true;
   block.hasSettled = false;
   block.settledAt = null;
 

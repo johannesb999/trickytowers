@@ -1,9 +1,3 @@
-import {
-  DrawingUtils,
-  FilesetResolver,
-  GestureRecognizer,
-} from "@mediapipe/tasks-vision";
-
 import { VISION } from "../config.js";
 import { idleControls } from "./controls.js";
 
@@ -36,6 +30,8 @@ export class GestureInput {
   #video;
   #overlay;
   #overlayCtx;
+  /** The MediaPipe module, only loaded once the camera is actually wanted. */
+  #mediapipe = null;
   #drawingUtils = null;
   #recognizer = null;
   #stream = null;
@@ -68,6 +64,13 @@ export class GestureInput {
   }
 
   async start() {
+    if (
+      this.#status === CameraStatus.LOADING ||
+      this.#status === CameraStatus.RUNNING
+    ) {
+      return;
+    }
+
     if (!navigator.mediaDevices?.getUserMedia) {
       this.#setStatus(CameraStatus.UNSUPPORTED);
       return;
@@ -76,12 +79,8 @@ export class GestureInput {
     this.#setStatus(CameraStatus.LOADING);
 
     try {
-      const vision = await FilesetResolver.forVisionTasks(VISION.wasmBaseUrl);
-      this.#recognizer = await GestureRecognizer.createFromOptions(vision, {
-        baseOptions: { modelAssetPath: VISION.modelUrl, delegate: "GPU" },
-        runningMode: "VIDEO",
-        numHands: 1,
-      });
+      this.#mediapipe ??= await import(VISION.moduleUrl);
+      this.#recognizer ??= await this.#createRecognizer();
     } catch (error) {
       this.#setStatus(CameraStatus.FAILED, error);
       return;
@@ -99,6 +98,24 @@ export class GestureInput {
         error instanceof DOMException &&
         (error.name === "NotAllowedError" || error.name === "SecurityError");
       this.#setStatus(denied ? CameraStatus.DENIED : CameraStatus.FAILED, error);
+    }
+  }
+
+  async #createRecognizer() {
+    const { FilesetResolver, GestureRecognizer } = this.#mediapipe;
+    const vision = await FilesetResolver.forVisionTasks(VISION.wasmBaseUrl);
+    const create = (delegate) =>
+      GestureRecognizer.createFromOptions(vision, {
+        baseOptions: { modelAssetPath: VISION.modelUrl, delegate },
+        runningMode: "VIDEO",
+        numHands: 1,
+      });
+
+    try {
+      return await create("GPU");
+    } catch {
+      // Some phones and older machines have no usable GPU backend.
+      return create("CPU");
     }
   }
 
@@ -146,6 +163,7 @@ export class GestureInput {
         // Keep the last known position so the piece does not jump when the
         // hand briefly leaves the frame.
         pointerX: previous.pointerX,
+        source: previous.source,
         activeAt: previous.activeAt,
       };
       return;
@@ -157,10 +175,11 @@ export class GestureInput {
       present: true,
       // The preview is mirrored, so moving the hand right has to move the
       // piece right as well.
-      pointerX: 1 - averageX(landmarks),
+      pointerX: 1 - withoutMargin(averageX(landmarks)),
       rotate: gesture === "closed_fist",
       drop: gesture === "thumb_down",
       taunt: isMiddleFingerRaised(landmarks),
+      source: "hand",
       activeAt: now,
     };
   }
@@ -176,9 +195,8 @@ export class GestureInput {
     if (canvas.width !== width || canvas.height !== height) {
       canvas.width = width;
       canvas.height = height;
-      this.#drawingUtils = new DrawingUtils(this.#overlayCtx);
     }
-    this.#drawingUtils ??= new DrawingUtils(this.#overlayCtx);
+    this.#drawingUtils ??= new this.#mediapipe.DrawingUtils(this.#overlayCtx);
 
     const ctx = this.#overlayCtx;
     ctx.save();
@@ -210,6 +228,13 @@ export class GestureInput {
 function averageX(landmarks) {
   const sum = landmarks.reduce((total, point) => total + point.x, 0);
   return sum / landmarks.length;
+}
+
+/** Stretches the usable middle of the camera picture to the full 0..1 range. */
+function withoutMargin(x) {
+  const { edgeMargin } = VISION;
+  const stretched = (x - edgeMargin) / (1 - 2 * edgeMargin);
+  return Math.min(Math.max(stretched, 0), 1);
 }
 
 /**

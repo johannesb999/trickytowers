@@ -47,6 +47,7 @@ export const PALETTE = Object.freeze({
   magenta: "#C900A8",
   indigo: "#544BAD",
   blue: "#009BF5",
+  guide: "rgb(255 255 255 / 0.08)",
   outline: "black",
   background: "black",
 });
@@ -56,14 +57,20 @@ export const RULES = Object.freeze({
   topOutY: 20,
   /** Grace period between a piece landing and the next one spawning. */
   settleDelayMs: 200,
-  /** Without any player activity for this long the round ends by itself. */
-  idleTimeoutMs: 7000,
+  /**
+   * Without any player activity for this long the round ends by itself. In
+   * front of the camera that means the player walked away; with keyboard or
+   * touch it may just be a pause to think.
+   */
+  idleTimeoutMs: { hand: 7000, manual: 20000 },
   /** How long the tower is left to collapse before the field is cleared. */
   collapseMs: 2000,
   /** Fraction of the playfield width a pointer has to move to count as activity. */
   pointerEpsilon: 0.004,
   /** Speed of the "drop" control, in world pixels per second. */
   dropSpeed: 10 * 60,
+  /** Fastest a piece follows the player sideways, in world pixels per second. */
+  steerSpeed: 16 * 60,
   rotationStep: -Math.PI / 2,
 });
 
@@ -76,6 +83,17 @@ export const DECOR = Object.freeze({
   maxSpeed: 5,
 });
 
+/** Keyboard, on-screen buttons and touch. */
+export const MANUAL = Object.freeze({
+  /** Fractions of the playfield width the pointer travels per second. */
+  pointerSpeed: 0.9,
+  /** Movement up to this distance still counts as a tap. */
+  tapSlopPx: 10,
+  swipeDownPx: 48,
+  /** Above 1 the piece moves further than the finger. */
+  dragGain: 1.25,
+});
+
 export const UI = Object.freeze({
   /** The playing hints stay up this long after a round starts. */
   hintsHideDelayMs: 4000,
@@ -84,6 +102,12 @@ export const UI = Object.freeze({
 });
 
 export const VISION = Object.freeze({
+  moduleUrl: "@mediapipe/tasks-vision",
+  /**
+   * Share of the camera picture on each side that already maps to the edge of
+   * the playfield, so the hand never has to leave the picture to get there.
+   */
+  edgeMargin: 0.15,
   wasmBaseUrl:
     "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17/wasm",
   modelUrl:

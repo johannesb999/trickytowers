@@ -2,30 +2,15 @@ import { UI } from "../config.js";
 import { CameraStatus } from "../input/gesture-input.js";
 import { GameState } from "../game/game.js";
 
-/** A mouse-like pointer is the best available hint that a keyboard is attached. */
-const HAS_KEYBOARD = window.matchMedia(
-  "(hover: hover) and (pointer: fine)"
-).matches;
-
-const KEYBOARD_FALLBACK =
-  "Spiele mit den Pfeiltasten: ← → bewegen, ↑ drehen, ↓ fallen lassen.";
-
 const CAMERA_MESSAGES = {
   [CameraStatus.LOADING]: "Kamera und Handerkennung werden geladen …",
-  [CameraStatus.RUNNING]: "",
-  [CameraStatus.DENIED]: `Kein Kamerazugriff. ${
-    HAS_KEYBOARD
-      ? KEYBOARD_FALLBACK
-      : "Erlaube die Kamera in den Browser-Einstellungen und lade die Seite neu."
-  }`,
-  [CameraStatus.UNSUPPORTED]: `Dieser Browser kann keine Kamera nutzen. ${
-    HAS_KEYBOARD ? KEYBOARD_FALLBACK : "Probiere es in einem aktuellen Browser."
-  }`,
-  [CameraStatus.FAILED]: `Die Handerkennung konnte nicht geladen werden. ${
-    HAS_KEYBOARD
-      ? KEYBOARD_FALLBACK
-      : "Lade die Seite neu, um es noch einmal zu versuchen."
-  }`,
+  [CameraStatus.RUNNING]: "Zeig deine Hand, um zu starten.",
+  [CameraStatus.DENIED]:
+    "Kein Kamerazugriff. Du kannst ohne Kamera spielen oder sie in den Browser-Einstellungen erlauben.",
+  [CameraStatus.UNSUPPORTED]:
+    "Hier ist keine Kamera verfügbar. Du kannst ohne sie spielen.",
+  [CameraStatus.FAILED]:
+    "Die Handerkennung ließ sich nicht starten. Du kannst ohne Kamera spielen.",
 };
 
 /**
@@ -34,23 +19,19 @@ const CAMERA_MESSAGES = {
  */
 export class Hud {
   #root;
-  #score;
-  #best;
-  #bestValue;
-  #status;
-  #easterEgg;
-
+  #elements;
   #shown = {};
   #tauntSince = null;
 
   /** @param {HTMLElement} root */
   constructor(root) {
     this.#root = root;
-    this.#score = root.querySelector('[data-hud="score"]');
-    this.#best = root.querySelector('[data-hud="best"]');
-    this.#bestValue = root.querySelector('[data-hud="best-value"]');
-    this.#status = root.querySelector('[data-hud="status"]');
-    this.#easterEgg = root.querySelector('[data-hud="easter-egg"]');
+    this.#elements = Object.fromEntries(
+      [...root.querySelectorAll("[data-hud]")].map((element) => [
+        element.dataset.hud,
+        element,
+      ])
+    );
   }
 
   /**
@@ -72,11 +53,18 @@ export class Hud {
       this.#root.dataset.hints = value ? "visible" : "hidden";
     });
     this.#set("score", game.score, (value) => {
-      this.#score.textContent = String(value);
+      this.#elements.score.textContent = String(value);
     });
     this.#set("best", game.best, (value) => {
-      this.#bestValue.textContent = String(value);
-      this.#best.hidden = value === 0;
+      this.#elements["best-value"].textContent = String(value);
+      this.#elements.best.hidden = value === 0;
+    });
+    this.#set("result", game.lastResult, (result) => {
+      this.#elements.result.hidden = !result || result.score === 0;
+      if (!result) return;
+      this.#elements["result-value"].textContent = String(result.score);
+      this.#elements["result-record"].hidden = !result.isRecord;
+      this.#elements["start-label"].textContent = "Noch einmal";
     });
 
     this.#updateEasterEgg(controls.taunt, now);
@@ -84,9 +72,10 @@ export class Hud {
 
   /** @param {string} status */
   setCameraStatus(status) {
+    this.#root.dataset.camera = status;
     const message = CAMERA_MESSAGES[status] ?? "";
-    this.#status.textContent = message;
-    this.#status.hidden = message === "";
+    this.#elements.status.textContent = message;
+    this.#elements.status.hidden = message === "";
   }
 
   #updateEasterEgg(taunt, now) {
@@ -97,10 +86,9 @@ export class Hud {
       this.#tauntSince !== null && now - this.#tauntSince >= UI.easterEggHoldMs;
 
     this.#set("easterEgg", visible, (value) => {
-      if (value && !this.#easterEgg.src) {
-        this.#easterEgg.src = this.#easterEgg.dataset.src;
-      }
-      this.#easterEgg.hidden = !value;
+      const image = this.#elements["easter-egg"];
+      if (value && !image.src) image.src = image.dataset.src;
+      image.hidden = !value;
     });
   }
 

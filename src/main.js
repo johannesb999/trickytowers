@@ -62,6 +62,14 @@ function textRange() {
   };
 }
 
+// Opened with "?werte", the page shows how smoothly it runs on this computer.
+let diagnostics = null;
+if (new URLSearchParams(location.search).has("werte")) {
+  import("./ui/diagnostics.js").then(({ Diagnostics }) => {
+    diagnostics = new Diagnostics();
+  });
+}
+
 let previousFrame = performance.now();
 // Game time stands still while the tab is in the background, so nobody loses a
 // round to the idle timeout by answering a message.
@@ -69,7 +77,9 @@ let clock = 0;
 let savedBest = game.best;
 
 function frame(now) {
-  const delta = Math.min(now - previousFrame, MAX_FRAME_DELTA_MS);
+  const startedAt = performance.now();
+  const interval = now - previousFrame;
+  const delta = Math.min(interval, MAX_FRAME_DELTA_MS);
   previousFrame = now;
   clock += delta;
 
@@ -99,6 +109,12 @@ function frame(now) {
     savedBest = game.best;
     saveBest(savedBest);
   }
+
+  diagnostics?.add({
+    interval,
+    work: performance.now() - startedAt,
+    camera: gestures.stats,
+  });
 
   requestAnimationFrame(frame);
 }

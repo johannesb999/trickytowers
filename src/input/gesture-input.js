@@ -1,5 +1,6 @@
 import { VISION } from "../config.js";
 import { idleControls } from "./controls.js";
+import { Glide } from "./glide.js";
 import { createHandRecognizer } from "./hand-recognizer.js";
 
 export const CameraStatus = Object.freeze({
@@ -45,6 +46,10 @@ export class GestureInput {
   #status = CameraStatus.IDLE;
   #lastFrameTime = -1;
   #controls = idleControls();
+  #glide = new Glide(idleControls().pointerX);
+  #results = 0;
+  #sentAt = 0;
+  #latency = 0;
 
   /**
    * @param {object} options
@@ -66,6 +71,17 @@ export class GestureInput {
   /** @returns {import("./controls.js").Controls} */
   get controls() {
     return this.#controls;
+  }
+
+  /** What the camera and the recognition deliver, for src/ui/diagnostics.js. */
+  get stats() {
+    const video = this.#video;
+    return {
+      pictures: video.getVideoPlaybackQuality?.().totalVideoFrames ?? 0,
+      results: this.#results,
+      latency: this.#latency,
+      size: `${video.videoWidth} × ${video.videoHeight}`,
+    };
   }
 
   async start() {
@@ -145,6 +161,10 @@ export class GestureInput {
   /** @param {number} now timestamp of the current frame, in ms */
   update(now) {
     this.#now = now;
+    this.#controls = {
+      ...this.#controls,
+      pointerX: this.#glide.at(performance.now()),
+    };
     if (this.#status !== CameraStatus.RUNNING || this.#busy) return;
 
     const video = this.#video;
@@ -154,6 +174,7 @@ export class GestureInput {
     // would only cost time.
     if (video.currentTime === this.#lastFrameTime) return;
     this.#lastFrameTime = video.currentTime;
+    this.#sentAt = performance.now();
 
     if (this.#worker) {
       this.#sendToWorker(video, now);
@@ -178,6 +199,8 @@ export class GestureInput {
   }
 
   #handleResult(result) {
+    this.#results += 1;
+    this.#latency = performance.now() - this.#sentAt;
     this.#applyResult(result, this.#now);
     this.#drawPreview(result);
   }
@@ -197,11 +220,14 @@ export class GestureInput {
       return;
     }
 
+    // The preview is mirrored, so moving the hand right has to move the piece
+    // right as well.
+    const time = performance.now();
+    this.#glide.moveTo(1 - withoutMargin(averageX(landmarks)), time);
+
     this.#controls = {
       present: true,
-      // The preview is mirrored, so moving the hand right has to move the
-      // piece right as well.
-      pointerX: 1 - withoutMargin(averageX(landmarks)),
+      pointerX: this.#glide.at(time),
       rotate: gesture === "closed_fist",
       drop: gesture === "thumb_down",
       taunt: isMiddleFingerRaised(landmarks),

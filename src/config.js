@@ -89,7 +89,7 @@ export const RULES = Object.freeze({
    * delivers fewer and shakier positions than the screen shows frames; easing
    * towards them hides both.
    */
-  steerEasing: { hand: 0.3, manual: 1 },
+  steerEasing: { hand: 0.5, manual: 1 },
   rotationStep: -Math.PI / 2,
   /** Share of a turn still visible after each step: it swings, not jumps. */
   turnDecay: 0.7,

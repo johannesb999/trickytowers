@@ -58,11 +58,13 @@ src/
   input/
     controls.js            gemeinsames Eingabeformat, Zusammenführen der Quellen
     gesture-input.js       Webcam, Ergebnisse der Handerkennung
+    glide.js               Gleichmäßige Bewegung zwischen zwei Kamerabildern
     hand-worker.js         Handerkennung neben dem Spiel, damit nichts ruckelt
     hand-recognizer.js     MediaPipe laden und aufrufen
     manual-input.js        Tastatur, Knöpfe und Touch
   ui/
     hud.js                 Punktestand, Hinweise, Statusmeldungen
+    diagnostics.js         Messwerte im Spiel, mit ?werte in der Adresse
 assets/                    Bilder, GIFs, Logo
 ```
 
